@@ -76,6 +76,7 @@ curl localhost:8090/healthz
 - [x] 微信登录与 JWT（code2session、HS256 自签 token、鉴权中间件、dev-login 测试通道、`/v1/me`）
 - [x] 房间生命周期（开房/进房幂等/快照/退房/房主退房关房、房号重试、审计与版本号）
 - [x] 扫码进房（getwxacodeunlimit 小程序码生成/缓存、scene 解析、token 续期、503 降级）
+- [x] 酒局档案（地点字段、历史酒局分页、关房档案可读、分享卡片数据、迁移 0002）
 - [ ] 房间管理接口（设置变更、管理员任命、踢人、审计日志分页）与权限矩阵
 - [ ] drink 记分 service/store/server、WS Hub 与版本号对账
 - [ ] uni-app 前端工程初始化与端到端验收场景

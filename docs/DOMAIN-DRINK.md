@@ -114,6 +114,24 @@ units   = total % bottle_size        （零头个数）
 > 小程序码依赖微信 AppID/Secret；测试环境未配置时 qrcode 接口返回
 > `QR_UNAVAILABLE`(503)，手输房号链路不受影响。
 
+### 8.2 酒局档案：持久化、地点与分享
+
+酒局不是一次性数据，关房只是状态变更（`active → closed`），记录永久保留：
+
+- **地点**：开房时可带 `location`（名称必填，经纬度来自小程序 chooseLocation，
+  可选）；进行中房主/管理员可用 `PUT /rooms/{code}/location` 补录或修改，
+  写审计 `location_changed`
+- **历史回溯**：`GET /me/rooms` 按我参与过的房间倒序列出（含已关房），
+  支持 `status` 过滤与游标分页；用户多次进入小程序都能看到完整酒局历史
+- **关房档案**：`GET /rooms/{code}` 对成员放开 closed 房间（仅自己参与过的），
+  外人仍 403；join 已关房房间返回 `ROOM_NOT_FOUND`，号码可被新酒局复用
+- **分享/导出**：`GET /rooms/{code}/share` 返回转发所需 `pagePath`/`scene`
+  与展示信息；小程序端 `onShareAppMessage` 直接转发给好友/群，对方点开进入
+  进房页（进行中→加入，已关房→看档案）。战报图片（谁欠多少、喝最多）由前端
+  canvas 渲染并保存相册，结算数据等 drink 模块上线后补入 share 响应
+- 存储约束：地点与房间同生命周期，不单独建表（rooms 加列，迁移 0002）；
+  档案的删除能力 v1 不提供，防止酒局记录被误清
+
 ## 9. 边界与不做（v1）
 
 - 不做支付、不做真实酒水库存，「瓶」只是换算单位

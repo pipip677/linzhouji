@@ -77,6 +77,7 @@ func main() {
 	rootMux.Handle("/v1/rooms", guarded)
 	rootMux.Handle("/v1/rooms/", guarded)
 	rootMux.Handle("/v1/me", guarded)
+	rootMux.Handle("/v1/me/", guarded)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

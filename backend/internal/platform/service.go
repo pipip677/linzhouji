@@ -77,11 +77,20 @@ type Snapshot struct {
 
 const maxCodeRetries = 5
 
+// CreateRoomParams 开房入参，避免位置参数膨胀。
+type CreateRoomParams struct {
+	Settings RoomSettings
+	Location Location
+}
+
 // CreateRoom 开房：房号冲突自动重试，房间 + owner 成员 + 审计同事务提交。
-func (s *Service) CreateRoom(ctx context.Context, ownerID int64, settings RoomSettings) (Snapshot, error) {
-	norm, ok := settings.Normalize()
+func (s *Service) CreateRoom(ctx context.Context, ownerID int64, params CreateRoomParams) (Snapshot, error) {
+	norm, ok := params.Settings.Normalize()
 	if !ok {
 		return Snapshot{}, errors.New("房间设置非法")
+	}
+	if params.Location.Name != "" && !params.Location.Valid() {
+		return Snapshot{}, errors.New("地点信息不完整")
 	}
 	settingsJSON, err := json.Marshal(norm)
 	if err != nil {
@@ -99,6 +108,8 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, settings RoomSe
 			id, err := s.store.InsertRoomTx(ctx, tx, roomRow{
 				code: code, title: norm.Title, ownerUserID: ownerID,
 				settingsJSON: string(settingsJSON), createdAt: now,
+				locationName: params.Location.Name, locationAddress: params.Location.Address,
+				latitude: params.Location.Latitude, longitude: params.Location.Longitude,
 			})
 			if err != nil {
 				return err
@@ -107,7 +118,7 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, settings RoomSe
 				return err
 			}
 			if err := s.store.InsertAuditTx(ctx, tx, id, ownerID, "room_created",
-				map[string]any{"code": code}, now); err != nil {
+				map[string]any{"code": code, "location": params.Location.Name}, now); err != nil {
 				return err
 			}
 			r, err := s.store.GetRoomByIDTx(ctx, tx, id)
@@ -127,6 +138,75 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, settings RoomSe
 		return s.snapshotOf(ctx, s.store.db, row)
 	}
 	return Snapshot{}, errors.New("房号生成连续冲突，请重试")
+}
+
+// UpdateLocation 更新房间地点，仅 owner/admin 可操作。
+func (s *Service) UpdateLocation(ctx context.Context, code string, actorID int64, loc Location) (Snapshot, error) {
+	if !loc.Valid() {
+		return Snapshot{}, errors.New("地点至少需要名称")
+	}
+	row, err := s.store.GetActiveRoom(ctx, code)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	role, err := s.store.GetMemberRoleTx(ctx, s.store.db, row.id, actorID)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if role != RoleOwner && role != RoleAdmin {
+		return Snapshot{}, ErrForbidden
+	}
+	now := s.now()
+	err = s.withTx(ctx, func(tx DBTX) error {
+		if err := s.store.UpdateLocationTx(ctx, tx, row.id, loc); err != nil {
+			return err
+		}
+		return s.store.InsertAuditTx(ctx, tx, row.id, actorID, "location_changed",
+			map[string]any{"location": loc.Name}, now)
+	})
+	if err != nil {
+		return Snapshot{}, err
+	}
+	updated, err := s.store.GetActiveRoom(ctx, code)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return s.snapshotOf(ctx, s.store.db, updated)
+}
+
+// ListMyRooms 我参与过的酒局（含已关房），游标分页。
+func (s *Service) ListMyRooms(ctx context.Context, userID int64, statusFilter string, cursor int64, limit int) ([]RoomSummary, int64, error) {
+	if statusFilter != "" && statusFilter != RoomActive && statusFilter != RoomClosed {
+		return nil, 0, errors.New("状态过滤值非法")
+	}
+	return s.store.ListMyRooms(ctx, userID, statusFilter, cursor, limit)
+}
+
+// ShareInfo 生成分享卡片数据，仅房间成员可取（含已关房档案）。
+func (s *Service) ShareInfo(ctx context.Context, code string, userID int64) (ShareInfo, error) {
+	row, err := s.store.GetRoomAnyStatus(ctx, code)
+	if err != nil {
+		return ShareInfo{}, err
+	}
+	if _, err := s.store.GetMemberRoleTx(ctx, s.store.db, row.id, userID); err != nil {
+		return ShareInfo{}, err
+	}
+	count, err := s.store.CountMembersTx(ctx, s.store.db, row.id)
+	if err != nil {
+		return ShareInfo{}, err
+	}
+	loc := locationFromRow(row)
+	title := row.title
+	if title == "" {
+		title = "神木酒局"
+	}
+	return ShareInfo{
+		Code: row.code, Title: title, Location: loc,
+		CreatedAt: row.createdAt, ClosedAt: row.closedAt.Int64,
+		MemberCount: int32(count),
+		PagePath:    "pages/room/join?room=" + row.code,
+		Scene:       "room=" + row.code,
+	}, nil
 }
 
 // Join 进房，重复进房幂等，不产生重复成员与审计。
@@ -201,9 +281,9 @@ func (s *Service) Leave(ctx context.Context, code string, userID int64) error {
 	})
 }
 
-// SnapshotOf 成员视角的房间快照，非成员拒绝。
+// SnapshotOf 成员视角的房间快照，非成员拒绝；已关房的档案成员仍可查看。
 func (s *Service) SnapshotOf(ctx context.Context, code string, userID int64) (Snapshot, error) {
-	row, err := s.store.GetActiveRoom(ctx, code)
+	row, err := s.store.GetRoomAnyStatus(ctx, code)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -211,6 +291,15 @@ func (s *Service) SnapshotOf(ctx context.Context, code string, userID int64) (Sn
 		return Snapshot{}, err
 	}
 	return s.snapshotOf(ctx, s.store.db, row)
+}
+
+func locationFromRow(row roomRow) Location {
+	return Location{
+		Name:      row.locationName,
+		Address:   row.locationAddress,
+		Latitude:  row.latitude,
+		Longitude: row.longitude,
+	}
 }
 
 func (s *Service) snapshotOf(ctx context.Context, tx DBTX, row roomRow) (Snapshot, error) {
@@ -230,6 +319,8 @@ func (s *Service) snapshotOf(ctx context.Context, tx DBTX, row roomRow) (Snapsho
 			Status:      row.status,
 			Version:     row.version,
 			CreatedAt:   row.createdAt,
+			Location:    locationFromRow(row),
+			ClosedAt:    row.closedAt.Int64,
 		},
 		Members: members,
 	}, nil

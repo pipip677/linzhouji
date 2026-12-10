@@ -46,6 +46,19 @@ func (s RoomSettings) Normalize() (RoomSettings, bool) {
 	return out, true
 }
 
+// Location 酒局地点，对应 proto RoomLocation，经纬度可选。
+type Location struct {
+	Name      string  `json:"name"`
+	Address   string  `json:"address"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+// Valid 地点至少要有名字，纯经纬度没有展示意义。
+func (l Location) Valid() bool {
+	return l.Name != ""
+}
+
 // Room 对应 proto Room。
 type Room struct {
 	Code        string       `json:"code"`
@@ -54,6 +67,32 @@ type Room struct {
 	Status      string       `json:"status"`
 	Version     int64        `json:"version"`
 	CreatedAt   int64        `json:"createdAt"`
+	Location    Location     `json:"location"`
+	ClosedAt    int64        `json:"closedAt"`
+}
+
+// RoomSummary 历史酒局列表项。
+type RoomSummary struct {
+	Code        string   `json:"code"`
+	Title       string   `json:"title"`
+	Location    Location `json:"location"`
+	Status      string   `json:"status"`
+	MemberCount int32    `json:"memberCount"`
+	MyRole      string   `json:"myRole"`
+	CreatedAt   int64    `json:"createdAt"`
+	ClosedAt    int64    `json:"closedAt"`
+}
+
+// ShareInfo 酒局分享卡片数据，对应 proto RoomShareInfo。
+type ShareInfo struct {
+	Code        string   `json:"code"`
+	Title       string   `json:"title"`
+	Location    Location `json:"location"`
+	CreatedAt   int64    `json:"createdAt"`
+	ClosedAt    int64    `json:"closedAt"`
+	MemberCount int32    `json:"memberCount"`
+	PagePath    string   `json:"pagePath"`
+	Scene       string   `json:"scene"`
 }
 
 // RoomMember 对应 proto RoomMember。

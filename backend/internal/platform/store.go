@@ -15,12 +15,18 @@ type DBTX interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
+// rowScanner *sql.Row 与 *sql.Rows 的共同 Scan 能力。
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
 // ErrRoomNotFound 房间不存在或已关房；ErrCodeConflict 房号撞号需重试。
 var (
 	ErrRoomNotFound  = errors.New("房间不存在或已关房")
 	ErrCodeConflict  = errors.New("房间号冲突")
 	ErrNotMember     = errors.New("不是房间成员")
 	ErrRoomFull      = errors.New("房间人数已达上限")
+	ErrForbidden     = errors.New("权限不足")
 )
 
 // Store platform 模块 SQL 收口处。
@@ -36,19 +42,30 @@ func NewStore(db *sql.DB) *Store {
 func (s *Store) DB() *sql.DB { return s.db }
 
 type roomRow struct {
-	id            int64
-	code          string
-	title         string
-	ownerUserID   int64
-	settingsJSON  string
-	status        string
-	version       int64
-	createdAt     int64
+	id               int64
+	code             string
+	title            string
+	ownerUserID      int64
+	settingsJSON     string
+	status           string
+	version          int64
+	createdAt        int64
+	locationName     string
+	locationAddress  string
+	latitude         float64
+	longitude        float64
+	closedAt         sql.NullInt64
 }
 
-func scanRoom(row *sql.Row) (roomRow, error) {
+// roomColumns 全列清单，保证 scanRoom 与各查询顺序一致。
+const roomColumns = `id, code, title, owner_user_id, settings_json, status, version, created_at,
+	location_name, location_address, latitude, longitude, closed_at`
+
+func scanRoom(scanner rowScanner) (roomRow, error) {
 	var r roomRow
-	err := row.Scan(&r.id, &r.code, &r.title, &r.ownerUserID, &r.settingsJSON, &r.status, &r.version, &r.createdAt)
+	err := scanner.Scan(&r.id, &r.code, &r.title, &r.ownerUserID, &r.settingsJSON,
+		&r.status, &r.version, &r.createdAt,
+		&r.locationName, &r.locationAddress, &r.latitude, &r.longitude, &r.closedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return roomRow{}, ErrRoomNotFound
 	}
@@ -58,9 +75,11 @@ func scanRoom(row *sql.Row) (roomRow, error) {
 // InsertRoomTx 插入房间；唯一索引冲突交给 service 换号重试。
 func (s *Store) InsertRoomTx(ctx context.Context, tx DBTX, r roomRow) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO rooms(code, title, owner_user_id, settings_json, status, version, created_at)
-		 VALUES(?, ?, ?, ?, 'active', 0, ?)`,
-		r.code, r.title, r.ownerUserID, r.settingsJSON, r.createdAt)
+		`INSERT INTO rooms(code, title, owner_user_id, settings_json, status, version, created_at,
+			location_name, location_address, latitude, longitude)
+		 VALUES(?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, ?)`,
+		r.code, r.title, r.ownerUserID, r.settingsJSON, r.createdAt,
+		r.locationName, r.locationAddress, r.latitude, r.longitude)
 	if err != nil {
 		// SQLite 唯一约束错误信息含 UNIQUE，保持依赖最小化用字符串判别。
 		if isUniqueViolation(err) {
@@ -74,8 +93,13 @@ func (s *Store) InsertRoomTx(ctx context.Context, tx DBTX, r roomRow) (int64, er
 // GetActiveRoom 只查未关房的房间。
 func (s *Store) GetActiveRoom(ctx context.Context, code string) (roomRow, error) {
 	return scanRoom(s.db.QueryRowContext(ctx,
-		`SELECT id, code, title, owner_user_id, settings_json, status, version, created_at
-		 FROM rooms WHERE code = ? AND status = 'active'`, code))
+		`SELECT `+roomColumns+` FROM rooms WHERE code = ? AND status = 'active'`, code))
+}
+
+// GetRoomAnyStatus 成员视角查房间（含已关房），档案回溯用。
+func (s *Store) GetRoomAnyStatus(ctx context.Context, code string) (roomRow, error) {
+	return scanRoom(s.db.QueryRowContext(ctx,
+		`SELECT `+roomColumns+` FROM rooms WHERE code = ?`, code))
 }
 
 func (s *Store) GetRoomByID(ctx context.Context, id int64) (roomRow, error) {
@@ -86,8 +110,26 @@ func (s *Store) GetRoomByID(ctx context.Context, id int64) (roomRow, error) {
 // 否则会等待自身释放连接形成死锁。
 func (s *Store) GetRoomByIDTx(ctx context.Context, tx DBTX, id int64) (roomRow, error) {
 	return scanRoom(tx.QueryRowContext(ctx,
-		`SELECT id, code, title, owner_user_id, settings_json, status, version, created_at
-		 FROM rooms WHERE id = ?`, id))
+		`SELECT `+roomColumns+` FROM rooms WHERE id = ?`, id))
+}
+
+// UpdateLocationTx 更新房间地点并推进版本号。
+func (s *Store) UpdateLocationTx(ctx context.Context, tx DBTX, roomID int64, loc Location) error {
+	res, err := tx.ExecContext(ctx,
+		`UPDATE rooms SET location_name = ?, location_address = ?,
+			latitude = ?, longitude = ?, version = version + 1 WHERE id = ?`,
+		loc.Name, loc.Address, loc.Latitude, loc.Longitude, roomID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrRoomNotFound
+	}
+	return nil
 }
 
 // AddMemberTx 幂等加成员；已存在时返回 false 表示复用。
@@ -204,4 +246,55 @@ func (s *Store) InsertAuditTx(ctx context.Context, tx DBTX, roomID, actor int64,
 
 func isUniqueViolation(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "UNIQUE")
+}
+
+// ListMyRooms 我参与过的房间（含已关房），按参与记录倒序游标分页。
+// cursor 传 0 表示第一页；statusFilter 为空时不过滤状态。
+// 返回列表与下一页游标（0 表示没有更多）。
+func (s *Store) ListMyRooms(ctx context.Context, userID int64, statusFilter string, cursor int64, limit int) ([]RoomSummary, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT m.id, r.code, r.title, r.status, r.created_at, COALESCE(r.closed_at, 0),
+		       r.location_name, r.location_address, r.latitude, r.longitude,
+		       m.role,
+		       (SELECT COUNT(*) FROM room_members WHERE room_id = r.id)
+		FROM room_members m
+		JOIN rooms r ON r.id = m.room_id
+		WHERE m.user_id = ?
+		  AND (? = 0 OR m.id < ?)
+		  AND (? = '' OR r.status = ?)
+		ORDER BY m.id DESC
+		LIMIT ?`,
+		userID, cursor, cursor, statusFilter, statusFilter, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	out := make([]RoomSummary, 0, limit)
+	var lastMemberID int64
+	for rows.Next() {
+		var sum RoomSummary
+		if err := rows.Scan(
+			&lastMemberID,
+			&sum.Code, &sum.Title, &sum.Status, &sum.CreatedAt, &sum.ClosedAt,
+			&sum.Location.Name, &sum.Location.Address,
+			&sum.Location.Latitude, &sum.Location.Longitude,
+			&sum.MyRole, &sum.MemberCount,
+		); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, sum)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	// 不足一页说明没有更多；否则用本页最后一条成员记录 id 作游标。
+	var next int64
+	if len(out) == limit {
+		next = lastMemberID
+	}
+	return out, next, nil
 }
