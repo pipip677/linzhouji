@@ -1,0 +1,871 @@
+<template>
+  <view class="page-root">
+    <view v-if="room" class="room">
+    <!-- 顶部信息栏 -->
+    <view class="topbar">
+      <view class="top-left">
+        <text class="rid">房间 {{ room.roomId }}</text>
+        <text class="copy" @click="copyId">复制</text>
+      </view>
+      <view class="invite" @click="shareRoom">🔗 邀请进房</view>
+    </view>
+    <view class="meta">
+      <text>{{ playerCount }}/{{ room.capacity }} 人</text>
+      <text class="dot">·</text>
+      <text>起始 {{ startScore }} 分</text>
+      <text class="dot">·</text>
+      <text>{{ statusText }}</text>
+      <text v-if="isHost" class="host-tag">房主</text>
+    </view>
+
+    <!-- 等待开局 -->
+    <view v-if="room.status === 'waiting'" class="mj-card waiting">
+      <text class="w-title">🀄 等待玩家加入…</text>
+      <view
+        v-if="isHost"
+        class="mj-btn"
+        :class="{ dim: playerCount < 2 }"
+        @click="start"
+      >
+        开局
+      </view>
+      <view v-else class="w-wait">等待房主开局…</view>
+    </view>
+
+    <!-- 分数面板：卡片背景为头像，仅显示名字；分数只在自己卡片上显示 -->
+    <view v-if="room.status !== 'waiting'" class="grid" :class="'n' + gridCols">
+      <view
+        v-for="p in seatedPlayers"
+        :key="p.playerId"
+        class="pcard mj-card"
+        :class="{ me: p.playerId === me.playerId }"
+        @click="openGive(p.playerId)"
+      >
+        <image v-if="p.avatar" class="card-bg" :src="p.avatar" mode="aspectFill" />
+        <view class="card-body">
+          <view
+            v-if="isHost && p.playerId !== me.playerId && room.status === 'playing'"
+            class="ops"
+            @click.stop="playerOps(p)"
+          >···</view>
+          <text class="pname">{{ p.nickname }}</text>
+          <text v-if="p.playerId === me.playerId" class="my-score">{{ p.score }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 流水 -->
+    <view class="records">
+      <view class="rec-head">
+        <text class="rec-title">📒 流水</text>
+        <text class="rec-count">{{ room.records.length }} 笔</text>
+      </view>
+      <view
+        v-for="r in recordsDesc"
+        :key="r.id"
+        class="rec mj-card"
+        :class="{ dragon: r.type === 'dragon', reverse: r.reverseOf }"
+        @click="tapRecord(r)"
+      >
+        <view class="rec-top">
+          <text class="rec-sub">{{ r.fromName }} → {{ r.toName }}</text>
+          <text class="rec-amt" :class="{ dragon: r.type === 'dragon' }">{{ r.amount }} 分</text>
+        </view>
+        <view class="rec-bottom">
+          <text v-if="r.type === 'dragon'" class="dragon-badge">🐉 龙</text>
+          <text v-else class="rec-kind">普通</text>
+          <text v-if="r.reverseOf" class="reverse-badge">↩ 冲正</text>
+          <text class="rec-time">{{ fmtTime(r.ts) }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 已结算横幅 -->
+    <view v-if="room.status === 'settled'" class="mj-card settled-bar">
+      <text class="sb-text">本局已结算</text>
+      <view class="go-settle" @click="goSettle">查看结算 →</view>
+    </view>
+
+    <!-- 底部 -->
+    <view class="foot safe-bottom">
+      <view v-if="isHost" class="mj-btn mj-btn-gold settle-btn" @click="settle" :class="{ dim: room.status !== 'playing' }">
+        {{ room.status === 'settled' ? '查看结算' : '结算' }}
+      </view>
+      <view class="foot-links">
+        <text v-if="isHost" class="fl" @click="hostPanel">房主操作</text>
+        <text v-if="isHost" class="fl sep">|</text>
+        <text class="fl" @click="leaveConfirm">{{ isHost ? '结束房间' : '退出房间' }}</text>
+      </view>
+    </view>
+
+    <!-- 弹层 -->
+    <GiveSheet
+      v-if="sheet.show"
+      :room="room"
+      :me="me"
+      :preselect-id="sheet.toId"
+      @close="sheet.show = false"
+      @give="doGive"
+    />
+    <DragonEffect />
+  </view>
+
+  <!-- 房间数据加载中 -->
+  <view v-else class="loading">
+    <text class="loading-txt">房间加载中…</text>
+  </view>
+  </view>
+</template>
+
+<script>
+import { api } from '@/api'
+import { store, playDragon, pushNotice } from '@/store'
+import { bus } from '@/utils/bus'
+import { fmtTime } from '@/utils/money'
+import GiveSheet from '@/components/give-sheet.vue'
+import DragonEffect from '@/components/dragon-effect.vue'
+
+const DEFAULT_START = 100
+
+export default {
+  components: { GiveSheet, DragonEffect },
+  data() {
+    return {
+      roomId: '',
+      pollTimer: null,
+      storageHandler: null,
+      sheet: { show: false, toId: '' },
+      seen: {}, // recordId -> true，用于识别"新到账"
+      seeded: false,
+      ackQueue: [], // 待确认的到账提示
+      acknowledging: false,
+    }
+  },
+  computed: {
+    me() {
+      return store.me
+    },
+    room() {
+      return store.room
+    },
+    players() {
+      if (!this.room) return []
+      return this.room.order.map(id => this.room.players[id]).filter(Boolean)
+    },
+    // 显示顺序：自己永远在左上角（第一位），其余按原座位顺序排列
+    seatedPlayers() {
+      const players = this.players
+      const i = players.findIndex(p => p.playerId === this.me.playerId)
+      if (i <= 0) return players
+      return [...players.slice(i), ...players.slice(0, i)]
+    },
+    playerCount() {
+      return this.players.length
+    },
+    gridCols() {
+      const n = this.playerCount
+      return n >= 5 ? 3 : 2
+    },
+    isHost() {
+      return !!(this.room && this.room.hostId === this.me.playerId)
+    },
+    recordsDesc() {
+      if (!this.room) return []
+      return this.room.records.slice().reverse()
+    },
+    statusText() {
+      const s = this.room && this.room.status
+      return s === 'waiting' ? '等待开局' : s === 'playing' ? '进行中' : '已结算'
+    },
+    startScore() {
+      return this.room ? this.room.startScore : DEFAULT_START
+    },
+  },
+  onLoad() {
+    const id = api.getActiveRoomId()
+    if (!id) {
+      uni.reLaunch({ url: '/pages/index/index' })
+      return
+    }
+    this.roomId = id
+    store.room = null
+    // #ifdef H5
+    this.storageHandler = e => {
+      if (e.key && e.key.indexOf('mj:v1:') === 0 && e.newValue) this.refresh()
+    }
+    window.addEventListener('storage', this.storageHandler)
+    // #endif
+    const off = bus.on('room:change', () => this.refresh())
+    this.offBus = off
+  },
+  onShow() {
+    if (this.roomId) {
+      this.refresh().then(() => this.startPoll())
+    }
+  },
+  onHide() {
+    this.stopPoll()
+  },
+  onUnload() {
+    this.stopPoll()
+    if (this.offBus) this.offBus()
+    // #ifdef H5
+    if (this.storageHandler) window.removeEventListener('storage', this.storageHandler)
+    // #endif
+  },
+  // #ifdef MP-WEIXIN
+  // 微信小程序：右上角「···」转发卡片，点卡片进入首页并携带房间号自动进房
+  onShareAppMessage() {
+    const room = this.room
+    return {
+      title: room ? `🎴 麻将记账 · 房间 ${room.roomId}` : '🎴 麻将记账',
+      path: `/pages/index/index?room=${room ? room.roomId : ''}`,
+    }
+  },
+  // #endif
+  methods: {
+    fmtTime,
+    startPoll() {
+      this.stopPoll()
+      this.pollTimer = setInterval(() => this.refresh(), api.pollInterval || 1500)
+    },
+    stopPoll() {
+      if (this.pollTimer) {
+        clearInterval(this.pollTimer)
+        this.pollTimer = null
+      }
+    },
+    async refresh() {
+      if (!this.roomId) return
+      let room
+      try {
+        room = await api.getRoom(this.roomId)
+      } catch (e) {
+        uni.showToast({ title: e.message || '房间不可用', icon: 'none' })
+        setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 1200)
+        return
+      }
+      if (room.status === 'ended') {
+        api.setActiveRoomId('')
+        uni.showToast({ title: '房间已结束', icon: 'none' })
+        setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 1200)
+        return
+      }
+      store.room = room
+      this.detectIncoming(room)
+    },
+    detectIncoming(room) {
+      if (!this.seeded) {
+        // 首次进入：把历史流水全部标记为已读，只识别"之后新到"的账
+        room.records.forEach(r => (this.seen[r.id] = true))
+        this.seeded = true
+        return
+      }
+      room.records.forEach(r => {
+        if (this.seen[r.id]) return
+        this.seen[r.id] = true
+        if (r.to === this.me.playerId && r.from !== this.me.playerId) {
+          if (r.type === 'dragon') {
+            playDragon({ fromName: r.fromName, amount: r.amount })
+          } else {
+            pushNotice({ fromName: r.fromName, amount: r.amount, type: r.type })
+            // 到账提示：需要手动点「确定」关闭，而不是短暂 toast
+            this.ackQueue.push({ fromName: r.fromName, amount: r.amount })
+            this.drainAck()
+          }
+        }
+      })
+    },
+    drainAck() {
+      if (this.acknowledging || !this.ackQueue.length) return
+      this.acknowledging = true
+      const item = this.ackQueue.shift()
+      uni.showModal({
+        title: '到账',
+        content: `${item.fromName} 给你 +${item.amount} 分`,
+        showCancel: false,
+        confirmText: '确定',
+        success: () => {
+          this.acknowledging = false
+          this.drainAck()
+        },
+        fail: () => {
+          this.acknowledging = false
+          this.drainAck()
+        },
+      })
+    },
+    seatOf(id) {
+      return ''
+    },
+    openGive(toId) {
+      if (this.room.status !== 'playing') return
+      if (toId === this.me.playerId) return // 点自己不出给分弹层
+      this.sheet = { show: true, toId }
+    },
+    async doGive({ toId, amount, type }) {
+      try {
+        const { room } = await api.givePoints({
+          roomId: this.roomId,
+          fromId: this.me.playerId,
+          toId,
+          amount,
+          type,
+        })
+        store.room = room
+        room.records.forEach(r => (this.seen[r.id] = true))
+        this.sheet.show = false
+        const t = type === 'dragon' ? '🐉 已转出！' : '已转出'
+        uni.showToast({ title: t, icon: 'none' })
+      } catch (e) {
+        uni.showToast({ title: e.message || '给分失败', icon: 'none' })
+      }
+    },
+    tapRecord(r) {
+      const ops = []
+      if (this.room.status === 'playing' && r.to === this.me.playerId && !r.reverseOf) {
+        ops.push(`↩ 反向转一笔（${r.amount} 分）`)
+      }
+      ops.push('复制该笔')
+      ops.push('取消')
+      uni.showActionSheet({
+        itemList: ops,
+        success: res => {
+          const pick = ops[res.tapIndex]
+          if (pick.indexOf('反向转一笔') === 0) this.reverseConfirm(r)
+          else if (pick === '复制该笔') this.copyRecord(r)
+        },
+      })
+    },
+    reverseConfirm(r) {
+      uni.showModal({
+        title: '反向冲正',
+        content: `把这笔 ${r.fromName} → ${r.toName} +${r.amount} 分 冲正（你转回 ${r.fromName} ${r.amount} 分）？\n冲正后原记录保留，账目平账。`,
+        confirmText: '冲正',
+        success: async res => {
+          if (!res.confirm) return
+          try {
+            const { room } = await api.reverseTransfer({
+              roomId: this.roomId,
+              playerId: this.me.playerId,
+              recordId: r.id,
+            })
+            store.room = room
+            room.records.forEach(x => (this.seen[x.id] = true))
+            uni.showToast({ title: '已冲正', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message || '冲正失败', icon: 'none' })
+          }
+        },
+      })
+    },
+    copyRecord(r) {
+      const kind = r.type === 'dragon' ? '🐉龙 ' : ''
+      uni.setClipboardData({
+        data: `${kind}${r.fromName} 给 ${r.toName} 转 ${r.amount} 分（${fmtTime(r.ts)}）`,
+      })
+    },
+    async start() {
+      if (this.playerCount < 2) return
+      try {
+        const room = await api.startRoom({ roomId: this.roomId, hostId: this.me.playerId })
+        store.room = room
+        uni.showToast({ title: '开局！每人 100 分', icon: 'success' })
+      } catch (e) {
+        uni.showToast({ title: e.message || '开局失败', icon: 'none' })
+      }
+    },
+    playerOps(p) {
+      uni.showActionSheet({
+        itemList: ['改名', '踢出房间', '取消'],
+        success: res => {
+          const pick = ['改名', '踢出房间', '取消'][res.tapIndex]
+          if (pick === '改名') this.renamePrompt(p)
+          else if (pick === '踢出房间') this.kickConfirm(p)
+        },
+      })
+    },
+    renamePrompt(p) {
+      uni.showModal({
+        title: '修改昵称',
+        editable: true,
+        placeholderText: '新昵称',
+        success: async res => {
+          if (!res.confirm || !res.content) return
+          try {
+            const room = await api.renamePlayer({
+              roomId: this.roomId,
+              operatorId: this.me.playerId,
+              playerId: p.playerId,
+              nickname: res.content,
+            })
+            store.room = room
+            uni.showToast({ title: '已改名', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message, icon: 'none' })
+          }
+        },
+      })
+    },
+    kickConfirm(p) {
+      uni.showModal({
+        title: '踢出房间',
+        content: `确定把 ${p.nickname} 踢出房间吗？\n仅限分数仍为 100 的成员可踢。`,
+        confirmText: '踢出',
+        confirmColor: '#d94b4b',
+        success: async res => {
+          if (!res.confirm) return
+          try {
+            const room = await api.kickPlayer({
+              roomId: this.roomId,
+              hostId: this.me.playerId,
+              targetId: p.playerId,
+            })
+            store.room = room
+            uni.showToast({ title: '已踢出', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message, icon: 'none' })
+          }
+        },
+      })
+    },
+    hostPanel() {
+      uni.showActionSheet({
+        itemList: ['修改起始分数', '取消'],
+        success: res => {
+          if (res.tapIndex === 0) this.startPrompt()
+        },
+      })
+    },
+    startPrompt() {
+      uni.showModal({
+        title: '修改起始分数',
+        editable: true,
+        placeholderText: String(this.room.startScore),
+        success: async res => {
+          if (!res.confirm) return
+          const score = parseInt(res.content, 10)
+          if (!Number.isInteger(score) || score <= 0 || score > 100000) {
+            return uni.showToast({ title: '请输入 1~100000 的整数', icon: 'none' })
+          }
+          try {
+            const room = await api.updateStartScore({
+              roomId: this.roomId,
+              hostId: this.me.playerId,
+              startScore: score,
+            })
+            store.room = room
+            uni.showToast({ title: '起始分数已更新', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message, icon: 'none' })
+          }
+        },
+      })
+    },
+    async settle() {
+      if (this.room.status === 'settled') {
+        return this.goSettle()
+      }
+      try {
+        const { room } = await api.settleRoom({ roomId: this.roomId, hostId: this.me.playerId })
+        store.room = room
+        uni.reLaunch({ url: '/pages/settle/index' })
+      } catch (e) {
+        uni.showToast({ title: e.message || '结算失败', icon: 'none' })
+      }
+    },
+    goSettle() {
+      uni.reLaunch({ url: '/pages/settle/index' })
+    },
+    leaveConfirm() {
+      const isHost = this.isHost
+      uni.showModal({
+        title: isHost ? '结束房间' : '退出房间',
+        content: isHost
+          ? '结束后本房间对所有人关闭。若游戏进行中，需先结算。'
+          : '退出后无法再看到本房流水，确定退出吗？',
+        confirmText: '退出',
+        confirmColor: '#d94b4b',
+        success: async res => {
+          if (!res.confirm) return
+          try {
+            await api.leaveRoom({ roomId: this.roomId, playerId: this.me.playerId })
+            store.room = null
+            uni.reLaunch({ url: '/pages/index/index' })
+          } catch (e) {
+            uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+          }
+        },
+      })
+    },
+    copyId() {
+      uni.setClipboardData({ data: this.room.roomId })
+    },
+    shareRoom() {
+      let text = `🎴 麻将记账 邀请你进房\n房间号：${this.room.roomId}\n（${this.playerCount}/${this.room.capacity} 人，起始 ${this.startScore} 分）`
+      // #ifdef H5
+      const link = `${location.origin}${location.pathname}#/pages/index/index?room=${this.room.roomId}`
+      text += `\n点链接直接进房：${link}`
+      // #endif
+      text += '\n浏览器打开页面，输入房间号即可加入'
+      uni.setClipboardData({
+        data: text,
+        success: () => uni.showToast({ title: '邀请信息已复制', icon: 'none' }),
+      })
+    },
+  },
+}
+</script>
+
+<style scoped>
+.room {
+  padding: 24rpx 28rpx 220rpx;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.top-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.rid {
+  font-size: 40rpx;
+  font-weight: 900;
+  color: #1f7a49;
+  letter-spacing: 2rpx;
+}
+
+.copy {
+  font-size: 22rpx;
+  color: #2f7a52;
+  background: #eef3f0;
+  padding: 6rpx 18rpx;
+  border-radius: 10rpx;
+}
+
+.invite {
+  font-size: 26rpx;
+  color: #2f7a52;
+  background: #eef3f0;
+  padding: 10rpx 22rpx;
+  border-radius: 14rpx;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: #6b7a72;
+}
+
+.dot {
+  opacity: 0.5;
+}
+
+.host-tag {
+  background: #f6c453;
+  color: #5b3d06;
+  font-size: 20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  font-weight: 600;
+}
+
+/* 等待 */
+.waiting {
+  margin-top: 30rpx;
+  padding: 40rpx 36rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.w-title {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.w-sub {
+  margin: 14rpx 0 30rpx;
+  font-size: 26rpx;
+  color: #7a8a80;
+}
+
+.w-wait {
+  font-size: 26rpx;
+  color: #9aa7a0;
+}
+
+/* 分数面板 */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20rpx;
+  margin-top: 26rpx;
+}
+
+.pcard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24rpx;
+  border: 3rpx solid transparent;
+  background: linear-gradient(135deg, #2f9e63, #1f7a49);
+  min-height: 200rpx;
+}
+
+.grid.n2 .pcard {
+  width: calc(50% - 10rpx);
+}
+
+.grid.n3 .pcard,
+.grid.n4 .pcard {
+  width: calc(50% - 10rpx);
+}
+
+.grid.n5 .pcard,
+.grid.n6 .pcard {
+  width: calc(33.333% - 14rpx);
+}
+
+.pcard.me {
+  border-color: #f6c453;
+  box-shadow: 0 0 0 5rpx rgba(246, 196, 83, 0.3), 0 10rpx 30rpx rgba(0, 0, 0, 0.12);
+}
+
+/* 卡片背景：微信头像铺满 */
+.card-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.card-body {
+  position: relative;
+  min-height: 200rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 14rpx 12rpx 18rpx;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.58) 100%);
+  box-sizing: border-box;
+}
+
+.pname {
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.6);
+}
+
+/* 只有自己的卡片显示分数 */
+.my-score {
+  color: #ffe9a8;
+  font-size: 44rpx;
+  font-weight: 900;
+  margin-top: 4rpx;
+  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.6);
+}
+
+.ops {
+  position: absolute;
+  right: 6rpx;
+  top: 4rpx;
+  z-index: 2;
+  font-size: 32rpx;
+  color: #ffffff;
+  padding: 6rpx 14rpx;
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.5);
+}
+
+/* 流水 */
+.records {
+  margin-top: 36rpx;
+}
+
+.rec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.rec-title {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #1f2d26;
+}
+
+.rec-count {
+  font-size: 24rpx;
+  color: #9aa7a0;
+}
+
+.rec-empty {
+  padding: 40rpx;
+  text-align: center;
+  color: #9aa7a0;
+  font-size: 26rpx;
+}
+
+.rec {
+  padding: 20rpx 26rpx;
+  margin-bottom: 16rpx;
+  border-left: 8rpx solid #2f9e63;
+}
+
+.rec.dragon {
+  border-left-color: #f6c453;
+  background: linear-gradient(90deg, #fff8e1, #ffffff);
+  border-radius: 20rpx;
+  box-shadow: 0 8rpx 22rpx rgba(232, 148, 47, 0.28);
+}
+
+.rec.reverse {
+  opacity: 0.75;
+  border-left-color: #9aa7a0;
+}
+
+.rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rec-sub {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #33453b;
+}
+
+.rec-amt {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #1f7a49;
+}
+
+.rec-amt.dragon {
+  font-size: 36rpx;
+  color: #c07f15;
+}
+
+.rec-bottom {
+  display: flex;
+  align-items: center;
+  margin-top: 10rpx;
+  gap: 12rpx;
+}
+
+.rec-kind {
+  font-size: 22rpx;
+  color: #9aa7a0;
+}
+
+.dragon-badge {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #8a6d1d;
+  background: #fff3d0;
+  border-radius: 8rpx;
+  padding: 2rpx 12rpx;
+}
+
+.reverse-badge {
+  font-size: 22rpx;
+  color: #5b7a6c;
+  background: #edf3ef;
+  border-radius: 8rpx;
+  padding: 2rpx 12rpx;
+}
+
+.rec-time {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #c0c9c3;
+}
+
+/* 已结算横幅 */
+.settled-bar {
+  margin-top: 30rpx;
+  padding: 26rpx 30rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sb-text {
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.go-settle {
+  color: #c07f15;
+  font-weight: 700;
+  font-size: 28rpx;
+}
+
+/* 底部 */
+.foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  background: #ffffff;
+  box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.06);
+  border-top: 2rpx solid rgba(0, 0, 0, 0.06);
+  padding: 20rpx 32rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.settle-btn {
+  height: 88rpx;
+}
+
+.foot-links {
+  display: flex;
+  justify-content: center;
+  gap: 18rpx;
+  margin-top: 16rpx;
+}
+
+.fl {
+  font-size: 24rpx;
+  color: #5b7a6c;
+}
+
+.sep {
+  opacity: 0.4;
+}
+
+.dim {
+  opacity: 0.5;
+}
+
+/* 加载兜底 */
+.loading {
+  padding-top: 240rpx;
+  text-align: center;
+}
+
+.loading-txt {
+  color: #9aa7a0;
+  font-size: 28rpx;
+}
+</style>
