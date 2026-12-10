@@ -18,17 +18,25 @@
 
 ## 2. 房间（platform 层）
 
-| 方法 | 路径 | 权限 | 说明 |
-| --- | --- | --- | --- |
-| POST | `/rooms` | 登录用户 | 开房，body=`CreateRoomRequest`，创建者自动 owner，返回 `RoomSnapshot` |
-| GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`（进房/重连对账） |
-| POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomMember` |
-| POST | `/rooms/{code}/leave` | 成员 | 退房；owner 退房触发关房 |
-| PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` |
-| PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` |
-| DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） |
-| POST | `/rooms/{code}/close` | owner | 关房归档 |
-| GET | `/rooms/{code}/audit-logs?cursor=&limit=` | 成员 | 审计日志游标分页 |
+| 方法 | 路径 | 权限 | 说明 | 状态 |
+| --- | --- | --- | --- | --- |
+| POST | `/rooms` | 登录用户 | 开房，body=`CreateRoomRequest`（可空走默认设置），创建者自动 owner，返回 `RoomSnapshot` | ✅ |
+| GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`（进房/重连对账），非成员 403 | ✅ |
+| POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomSnapshot`；房间满返回 `ROOM_FULL` | ✅ |
+| POST | `/rooms/{code}/leave` | 成员 | 退房；owner 退房触发关房，成功返回 204 | ✅ |
+| PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` | 计划中 |
+| PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` | 计划中 |
+| DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） | 计划中 |
+| POST | `/rooms/{code}/close` | owner | 关房归档（当前可由 owner leave 触发） | 计划中 |
+| GET | `/rooms/{code}/audit-logs?cursor=&limit=` | 成员 | 审计日志游标分页 | 计划中 |
+
+已实现接口的行为约定：
+
+- 房间号大小写不敏感，服务端规范化为大写；含易混字符（0/O/1/I/L）返回 `BAD_REQUEST`
+- 房号生成撞唯一索引时服务端自动换号重试（上限 5 次），调用方无感知
+- 所有写操作在事务内完成，并推进 `rooms.version`（WS 事件对账基准）；
+  审计动作：`room_created` / `member_joined` / `member_left` / `room_closed`
+- 关房后任何访问返回 `ROOM_NOT_FOUND`，房号空间可被新房间复用
 
 ## 3. 喝酒记分模块（drink）
 

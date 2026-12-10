@@ -16,6 +16,7 @@ import (
 	"github.com/pipip677/shenmu-jiuju/internal/config"
 	"github.com/pipip677/shenmu-jiuju/internal/modules"
 	"github.com/pipip677/shenmu-jiuju/internal/modules/drink"
+	"github.com/pipip677/shenmu-jiuju/internal/platform"
 	"github.com/pipip677/shenmu-jiuju/internal/storage"
 )
 
@@ -58,11 +59,17 @@ func main() {
 	protectedMux.HandleFunc("GET /v1/me", func(w http.ResponseWriter, req *http.Request) {
 		writeJSON(w, http.StatusOK, auth.MustCurrentUser(req.Context()))
 	})
+	// platform 房间生命周期路由。
+	roomSvc := platform.NewService(platform.NewStore(db), cfg.RoomMaxMember)
+	platform.NewServer(roomSvc).RegisterRoutes(protectedMux)
 	for _, mod := range mods {
 		mod.RegisterRoutes(protectedMux)
 	}
-	rootMux.Handle("/v1/rooms/", authSrv.Middleware(protectedMux))
-	rootMux.Handle("/v1/me", authSrv.Middleware(protectedMux))
+	guarded := authSrv.Middleware(protectedMux)
+	// 精确路径与子树同时挂载，避免 ServeMux 把 /v1/rooms 307 到带斜杠形式。
+	rootMux.Handle("/v1/rooms", guarded)
+	rootMux.Handle("/v1/rooms/", guarded)
+	rootMux.Handle("/v1/me", guarded)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
