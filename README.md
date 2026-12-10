@@ -48,6 +48,7 @@ linzhouji/
 │   │   ├── auth/ realtime/ config/ apperr/
 │   └── deploy/              # Dockerfile、compose、nginx 片段
 └── frontend/                # uni-app，src/modules/<name>/ 按模块自包含
+└── mahjong/                 # 独立子应用：麻将记账（uni-app H5/微信小程序，本地 mock + uniCloud 云函数）
 ```
 
 > 后端模块强制 `domain → service → server → store` 单向分层、cmd 全仓库唯一、

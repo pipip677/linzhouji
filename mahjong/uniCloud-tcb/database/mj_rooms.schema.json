@@ -1,0 +1,57 @@
+{
+  "bsonType": "object",
+  "description": "麻将记账房间（一房间一文档，_id=房间号）",
+  "required": [],
+  "permission": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false
+  },
+  "properties": {
+    "roomId": {
+      "description": "4 位房间号（即 _id）",
+      "bsonType": "string",
+      "trim": "both"
+    },
+    "hostId": {
+      "bsonType": "string"
+    },
+    "capacity": {
+      "bsonType": "int"
+    },
+    "pointPrice": {
+      "description": "已废弃：旧版每分价格字段",
+      "bsonType": "double"
+    },
+    "startScore": {
+      "description": "每人起始分数（可调，默认 100）",
+      "bsonType": "int"
+    },
+    "status": {
+      "description": "waiting | playing | settled | ended",
+      "bsonType": "string"
+    },
+    "players": {
+      "description": "playerId -> { playerId, nickname, score, joinedAt, isHost }",
+      "bsonType": "object"
+    },
+    "order": {
+      "description": "座位顺序（数组）",
+      "bsonType": "array"
+    },
+    "records": {
+      "description": "流水数组",
+      "bsonType": "array"
+    },
+    "settlement": {
+      "bsonType": "object"
+    },
+    "createdAt": {
+      "bsonType": "timestamp"
+    },
+    "updatedAt": {
+      "bsonType": "timestamp"
+    }
+  }
+}

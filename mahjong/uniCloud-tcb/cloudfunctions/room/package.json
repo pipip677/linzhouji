@@ -1,0 +1,7 @@
+{
+  "name": "room",
+  "version": "1.0.0",
+  "description": "麻将记账房间云函数：开房/加入/给分/冲正/结算",
+  "main": "index.js",
+  "dependencies": {}
+}
