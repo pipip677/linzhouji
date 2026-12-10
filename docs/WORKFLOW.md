@@ -139,7 +139,8 @@ git push -u origin HEAD      # 开 PR，标题标 hotfix
 - [x] Require status checks to pass before merging，勾选 `ci/backend`
 - [x] Require branches to be up to date before merging
 - [x] Require conversation resolution before merging
-- [ ] Do not allow bypassing the above settings（个人项目可先不勾，团队协作后勾上）
+- [x] Do not allow bypassing the above settings（已启用 `enforce_admins`，
+  仓库所有者同样不能绕过，直推 main 实测返回 GH006）
 - [x] Restrict deletions（禁止删 main）
 - [x] Block force pushes
 

@@ -45,5 +45,6 @@ AI 生成的提交结尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.c
 ## 仓库与保护状态
 
 远端 <https://github.com/pipip677/shenmu-jiuju>（公开仓库），main 已启用
-分支保护：必须 PR、CI 检查 `backend` 必过、分支须与 main 同步、禁止 force
-push 与删除。所有变更一律走分支 + PR，无例外。
+分支保护且 `enforce_admins=true`（所有者同样受限，直推返回 GH006）：
+必须 PR、CI 检查 `backend` 必过、分支须与 main 同步、禁止 force push 与删除。
+所有变更一律走分支 + PR，无例外；合并后远程分支自动删除。
