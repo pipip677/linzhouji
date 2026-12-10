@@ -129,9 +129,10 @@ git push -u origin HEAD      # 开 PR，标题标 hotfix
 
 不允许在服务器上直接改代码/数据库「救火」；紧急处置后必须补 hotfix PR 留痕。
 
-## 7. GitHub 分支保护设置清单（建仓后一次性配置）
+## 7. GitHub 分支保护（已配置）
 
-仓库远端创建后，在 Settings → Branches → Add rule 对 `main` 配置：
+仓库 <https://github.com/pipip677/shenmu-jiuju> 已公开并对 `main` 启用保护
+（公开仓库免费）。当前生效项与下列清单一致，后续调整在 Settings → Branches：
 
 - [x] Require a pull request before merging
   - 个人开发期 Required approvals 可设 0，但保留 PR 机制；有协作者后设 1
