@@ -22,15 +22,15 @@ type Config struct {
 // Load 从环境变量读取，缺失关键项时返回错误由 main 决定是否退出。
 func Load() Config {
 	return Config{
-		HTTPAddr:      getenv("JIUJU_HTTP_ADDR", ":8090"),
-		DBPath:        getenv("JIUJU_DB_PATH", "./data/app.db"),
-		JWTSecret:     getenv("JIUJU_JWT_SECRET", ""),
-		JWTTTL:        time.Duration(getenvInt("JIUJU_JWT_TTL_HOURS", 24*7)) * time.Hour,
-		WxAppID:       getenv("JIUJU_WX_APPID", ""),
-		WxAppSecret:   getenv("JIUJU_WX_APP_SECRET", ""),
-		WxJoinPage:    getenv("JIUJU_WX_JOIN_PAGE", "pages/room/join"),
-		RoomMaxMember: getenvInt("JIUJU_ROOM_MAX_MEMBER", 50),
-		DevLogin:      getenv("JIUJU_DEV_LOGIN", "") == "1",
+		HTTPAddr:      getenv("LINZHOUJI_HTTP_ADDR", ":8090"),
+		DBPath:        getenv("LINZHOUJI_DB_PATH", "./data/app.db"),
+		JWTSecret:     getenv("LINZHOUJI_JWT_SECRET", ""),
+		JWTTTL:        time.Duration(getenvInt("LINZHOUJI_JWT_TTL_HOURS", 24*7)) * time.Hour,
+		WxAppID:       getenv("LINZHOUJI_WX_APPID", ""),
+		WxAppSecret:   getenv("LINZHOUJI_WX_APP_SECRET", ""),
+		WxJoinPage:    getenv("LINZHOUJI_WX_JOIN_PAGE", "pages/room/join"),
+		RoomMaxMember: getenvInt("LINZHOUJI_ROOM_MAX_MEMBER", 50),
+		DevLogin:      getenv("LINZHOUJI_DEV_LOGIN", "") == "1",
 	}
 }
 

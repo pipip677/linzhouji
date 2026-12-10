@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pipip677/shenmu-jiuju/internal/auth"
-	"github.com/pipip677/shenmu-jiuju/internal/modules"
-	"github.com/pipip677/shenmu-jiuju/internal/platform"
-	"github.com/pipip677/shenmu-jiuju/internal/storage"
+	"github.com/pipip677/linzhouji/internal/auth"
+	"github.com/pipip677/linzhouji/internal/modules"
+	"github.com/pipip677/linzhouji/internal/platform"
+	"github.com/pipip677/linzhouji/internal/storage"
 )
 
 type httpFixture struct {

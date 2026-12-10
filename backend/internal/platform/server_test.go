@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pipip677/shenmu-jiuju/internal/auth"
-	"github.com/pipip677/shenmu-jiuju/internal/storage"
+	"github.com/pipip677/linzhouji/internal/auth"
+	"github.com/pipip677/linzhouji/internal/storage"
 )
 
 type testEnv struct {

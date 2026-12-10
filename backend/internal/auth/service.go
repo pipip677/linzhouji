@@ -51,7 +51,7 @@ func (s *Service) LoginByCode(ctx context.Context, code, nickname, avatarURL str
 	return LoginResult{Token: token, User: user, IsNewUser: isNew}, nil
 }
 
-// DevLogin 开发/测试期免微信登录，仅在配置 JIUJU_DEV_LOGIN=1 时由 server 暴露。
+// DevLogin 开发/测试期免微信登录，仅在配置 LINZHOUJI_DEV_LOGIN=1 时由 server 暴露。
 func (s *Service) DevLogin(ctx context.Context, nickname string) (LoginResult, error) {
 	if !s.devLogin {
 		return LoginResult{}, errors.New("dev login 未开启")

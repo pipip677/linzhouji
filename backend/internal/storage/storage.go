@@ -12,7 +12,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/pipip677/shenmu-jiuju/internal/modules"
+	"github.com/pipip677/linzhouji/internal/modules"
 )
 
 //go:embed migrations/*.sql

@@ -8,13 +8,13 @@
 品牌名**麟州集**（神木古称麟州，「集」为模块化聚会平台，命名约定见
 [docs/BRANDING.md](docs/BRANDING.md)）：面向陕西榆林神木本地聚会场景的
 模块化微信小程序，首个模块是喝酒记分（drink），品牌不绑定单一玩法。
-面向用户的文字统一用「麟州集」；`shenmu-jiuju`/`jiuju` 是技术标识，
+面向用户的文字统一用「麟州集」；`linzhouji`/`linzhouji` 是技术标识，
 代码标识符维持现状，不随品牌改动。
 
 技术栈：Go 1.23 标准库后端 + SQLite（纯 Go 驱动，免 CGO）+ uni-app(Vue3+TS)
-双端前端，测试期部署在 mingli.bond（nginx `/jiuju/` 路径，服务器 `ssh sunan`）。
+双端前端，测试期部署在 mingli.bond（nginx `/linzhouji/` 路径，服务器 `ssh sunan`）。
 业务规则唯一来源 [docs/DOMAIN-DRINK.md](docs/DOMAIN-DRINK.md)，
-协议契约在 `proto/jiuju/v1/`，HTTP/WS 映射见 [docs/API.md](docs/API.md)。
+协议契约在 `proto/linzhouji/v1/`，HTTP/WS 映射见 [docs/API.md](docs/API.md)。
 
 ## 必须遵守的流程
 
@@ -44,7 +44,7 @@ AI 生成的提交结尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.c
   （HTTP 路由与请求解析，禁止写 SQL 和业务规则）、`store.go`（全部 SQL）、
   `module.go`+`schema.sql`（装配与迁移）；依赖单向 server→service→store→domain，
   模块间禁止 import 对方内部包
-- **cmd 全仓库唯一**：只有 `cmd/jiuju/main.go` 能做 main 包与 ListenAndServe，
+- **cmd 全仓库唯一**：只有 `cmd/linzhouji/main.go` 能做 main 包与 ListenAndServe，
   模块清单与路由总注册只在统一入口；模块禁止自建 cmd、禁止 init() 里注册路由/建连接，
   只暴露 `New(deps) Module`
 - **前端同样分模块**：uni-app 代码放 `src/modules/<name>/{api.ts,store.ts,
@@ -61,7 +61,7 @@ AI 生成的提交结尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.c
 
 ## 仓库与保护状态
 
-远端 <https://github.com/pipip677/shenmu-jiuju>（公开仓库），main 已启用
+远端 <https://github.com/pipip677/linzhouji>（公开仓库），main 已启用
 分支保护且 `enforce_admins=true`（所有者同样受限，直推返回 GH006）：
 必须 PR、CI 检查 `backend` 必过、分支须与 main 同步、禁止 force push 与删除。
 所有变更一律走分支 + PR，无例外；合并后远程分支自动删除。

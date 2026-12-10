@@ -1,5 +1,5 @@
 -- 平台基础表：用户、房间、成员、审计日志。
--- 迁移只增不改，新变更追加 0002_*.sql；本表结构与 proto/jiuju/v1/platform.proto 对应。
+-- 迁移只增不改，新变更追加 0002_*.sql；本表结构与 proto/linzhouji/v1/platform.proto 对应。
 
 CREATE TABLE IF NOT EXISTS users (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

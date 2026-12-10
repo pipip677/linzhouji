@@ -9,7 +9,7 @@ tidy: ## 整理依赖
 	go mod tidy
 
 build: ## 编译到本地 bin/
-	mkdir -p bin && CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/jiuju ./cmd/jiuju
+	mkdir -p bin && CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/linzhouji ./cmd/linzhouji
 
 test: ## 运行全部单测
 	go test ./... -race -count=1
@@ -19,8 +19,8 @@ vet: ## 静态检查
 
 check: vet test ## 提交前完整检查（CI 同款）
 
-run: ## 本地运行（需先 cp .env.example .env 并填 JIUJU_JWT_SECRET）
-	go run ./cmd/jiuju
+run: ## 本地运行（需先 cp .env.example .env 并填 LINZHOUJI_JWT_SECRET）
+	go run ./cmd/linzhouji
 
 docker-build: ## 构建容器镜像
-	docker build -f deploy/Dockerfile -t shenmu-jiuju-api:dev .
+	docker build -f deploy/Dockerfile -t linzhouji-api:dev .

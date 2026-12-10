@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: 开发流程规定
-    url: https://github.com/pipip677/shenmu-jiuju/blob/main/docs/WORKFLOW.md
+    url: https://github.com/pipip677/linzhouji/blob/main/docs/WORKFLOW.md
     about: 分支命名、PR 合并、迁移与 hotfix 流程先看这里

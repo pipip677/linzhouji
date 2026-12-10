@@ -4,7 +4,7 @@
 !.env.example
 
 # ---- Go ----
-backend/jiuju
+backend/linzhouji
 backend/data/
 *.db
 *.db-wal

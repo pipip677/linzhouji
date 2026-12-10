@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package jiuju.v1;
+package linzhouji.v1;
 
-option go_package = "github.com/pipip677/shenmu-jiuju/gen/jiujuv1;jiujuv1";
+option go_package = "github.com/pipip677/linzhouji/gen/linzhoujiv1;linzhoujiv1";
 
 // 平台基础能力：认证、用户、房间、成员。
 // v1 传输层使用 JSON（字段名按 proto camelCase 映射），proto 作为唯一契约源。

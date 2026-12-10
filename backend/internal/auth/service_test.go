@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pipip677/shenmu-jiuju/internal/storage"
+	"github.com/pipip677/linzhouji/internal/storage"
 )
 
 // stubWxClient 测试桩，不发真实网络请求。

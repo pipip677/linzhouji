@@ -48,7 +48,7 @@ src/
 | 进房 | `wx.scanCode` 扫小程序码 + 手输 | 仅手输房间号（JSSDK 扫码留后续） |
 | 登录 | `wx.login` → `/v1/auth/wx-login` | 昵称+设备 ID 临时账号，不可当房主 |
 | WS | `wss://` 直连 | 同左，浏览器原生 WebSocket |
-|  API 基址 | `https://mingli.bond/jiuju/api/v1` | 同左 |
+|  API 基址 | `https://mingli.bond/linzhouji/api/v1` | 同左 |
 
 ## 4. 实时性约定（与后端 ARCHITECTURE.md 第 3 节对齐）
 

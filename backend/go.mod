@@ -1,4 +1,4 @@
-module github.com/pipip677/shenmu-jiuju
+module github.com/pipip677/linzhouji
 
 go 1.26.0
 

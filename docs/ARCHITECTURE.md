@@ -11,12 +11,12 @@
                        │ HTTPS JSON  +  WSS 事件推送
                        ▼
             ai-mingli-nginx（现有入口，TLS 终结）
-            location /jiuju/api/  → 反代（含 Upgrade 头）
-            location /jiuju/      → H5 静态资源
+            location /linzhouji/api/  → 反代（含 Upgrade 头）
+            location /linzhouji/      → H5 静态资源
                        │
                        ▼
         ┌──────────────────────────────┐
-        │ shenmu-jiuju-api（Go 单二进制）│  接入 mingli-net，不暴露宿主端口
+        │ linzhouji-api（Go 单二进制）│  接入 mingli-net，不暴露宿主端口
         │  HTTP 路由 + WS Hub + 模块注册表 │
         │  SQLite（挂载宿主 volume）       │
         └──────────────────────────────┘
@@ -30,7 +30,7 @@
 
 ```
 backend/
-├── cmd/jiuju/main.go            # 组装启动，不含业务
+├── cmd/linzhouji/main.go            # 组装启动，不含业务
 └── internal/
     ├── config/                  # 环境变量配置
     ├── auth/                    # wx code2session、JWT 签发与校验
@@ -113,7 +113,7 @@ WS：连接时 query 带 token，服务端握手期校验，失败直接关闭
   单房间几十人、全平台并发写远低于 SQLite 承受上限
 - 迁移：`storage/migrations/*.sql` 用 `embed` 编进二进制，启动时按
   `schema_migrations` 表顺序执行，只增不改
-- 数据文件挂载宿主 `~/shenmu-jiuju/data/app.db`，容器无状态可随时重建
+- 数据文件挂载宿主 `~/linzhouji/data/app.db`，容器无状态可随时重建
 - 预留升级路径：所有查询收敛在各模块 store.go，换 PostgreSQL 时只改 store 层
 
 ## 6. 可观测与配置

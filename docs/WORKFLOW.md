@@ -100,7 +100,7 @@ server.go → service.go → store.go
 
 ### 4.2 统一入口：cmd 全仓库唯一
 
-- `backend/cmd/jiuju/main.go` 是**全仓库唯一的 main 包、唯一
+- `backend/cmd/linzhouji/main.go` 是**全仓库唯一的 main 包、唯一
   `ListenAndServe` 所在**
 - 模块清单、路由总注册、中间件装配只允许出现在 main.go；规模增长后
   可整体抽到 `internal/server/server.go`，但全仓库仍只保留这一个注册点
@@ -140,7 +140,7 @@ frontend/src/
 
 ## 5. Proto First 与数据库迁移规定
 
-### 协议（proto/jiuju/v1/）
+### 协议（proto/linzhouji/v1/）
 
 1. 新接口/字段**先改 proto 与 docs/API.md，评审契约，再写实现**
 2. 字段只增不删，字段号（tag number）永不复用；废弃字段标 `deprecated` 保留一个版本周期
@@ -183,7 +183,7 @@ Conventional Commits，中文描述：
 | 环境 | 触发 | 数据 | 域名 |
 | --- | --- | --- | --- |
 | local | 本机 `make run` | 本地 SQLite 文件（不入库） | localhost:8090 |
-| test | main 分支合并后部署 | 服务器 SQLite volume | mingli.bond/jiuju |
+| test | main 分支合并后部署 | 服务器 SQLite volume | mingli.bond/linzhouji |
 | prod | 打 tag `vX.Y.Z` 后手动发布（正式期启用） | 独立备份 | 独立域名（待定） |
 
 - 配置只走环境变量（12-factor），`.env` 不入库，新变量必须同步 `.env.example`
@@ -204,7 +204,7 @@ git push -u origin HEAD      # 开 PR，标题标 hotfix
 
 ## 8. GitHub 分支保护（已配置）
 
-仓库 <https://github.com/pipip677/shenmu-jiuju> 已公开并对 `main` 启用保护
+仓库 <https://github.com/pipip677/linzhouji> 已公开并对 `main` 启用保护
 （公开仓库免费）。当前生效项与下列清单一致，后续调整在 Settings → Branches：
 
 - [x] Require a pull request before merging
