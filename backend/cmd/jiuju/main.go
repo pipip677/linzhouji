@@ -1,4 +1,4 @@
-// 神木酒局服务入口：装配配置、存储、模块清单与 HTTP 路由，不含业务逻辑。
+// 麟州集服务入口：装配配置、存储、模块清单与 HTTP 路由，不含业务逻辑。
 // 全仓库唯一 main 包与路由总注册点（WORKFLOW 第 4.2 节）。
 package main
 
@@ -89,7 +89,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("神木酒局 API 监听 %s，已装载模块 %d 个，dev-login=%v",
+		log.Printf("麟州集 API 监听 %s，已装载模块 %d 个，dev-login=%v",
 			cfg.HTTPAddr, len(mods), cfg.DevLogin)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("HTTP 服务退出: %v", err)

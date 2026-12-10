@@ -1,4 +1,4 @@
-# 神木酒局后端编排。复用 ai-mingli 现网 docker 网络，不暴露宿主端口。
+# 麟州集后端编排。复用 ai-mingli 现网 docker 网络，不暴露宿主端口。
 # 首次：cp .env.example .env 并填好密钥与微信凭证；docker compose up -d --build
 services:
   jiuju-api:

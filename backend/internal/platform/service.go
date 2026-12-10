@@ -198,7 +198,7 @@ func (s *Service) ShareInfo(ctx context.Context, code string, userID int64) (Sha
 	loc := locationFromRow(row)
 	title := row.title
 	if title == "" {
-		title = "神木酒局"
+		title = "麟州集聚会"
 	}
 	return ShareInfo{
 		Code: row.code, Title: title, Location: loc,
