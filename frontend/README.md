@@ -13,26 +13,33 @@ npm install
 # H5 端：npm run dev:h5
 ```
 
-## 2. 目录约定
+## 2. 目录约定（强制按模块分目录，见 WORKFLOW 第 4 节）
 
 ```
 src/
-├── pages/
-│   ├── index/index.vue        # 模块广场：GET /v1/modules 驱动，未上线显示敬请期待
-│   ├── room/
-│   │   ├── join.vue          # 进房：wx.scanCode 扫码 / 手输 6 位房间号
-│   │   └── detail.vue        # 房间主页：记分板、统计卡片、流水/审计 Tab
-│   └── mine/index.vue        # 我的：昵称头像、我参与的房间
-├── modules/drink/            # 喝酒记分模块前端（与后端模块一一对应）
-│   ├── ScoreBoard.vue        # 成员余额表（瓶/个换算展示）
-│   ├── RecordDialog.vue      # 记分弹层（仅 owner/admin 可操作）
-│   ├── RankCards.vue         # 喝最多/欠最多/酒王/总进度
-│   └── useDrink.ts           # 模块状态与 API 封装
-├── api/                      # HTTP 客户端（JWT 注入、错误信封处理）
-├── realtime/                 # WS 客户端：订阅、心跳、版本对账、重连
-├── store/                    # pinia：auth、当前房间
+├── pages/                   # 仅平台级页面：模块广场、我的
+│   ├── index/index.vue      # 模块广场：GET /v1/modules 驱动，未上线显示敬请期待
+│   └── mine/index.vue       # 我的：昵称头像、我参与的房间
+├── modules/                 # 业务模块，与后端 internal/modules 一一对应
+│   └── drink/               # 喝酒记分模块，自包含、禁止被其他模块直接 import 内部
+│       ├── api.ts           # 本模块 HTTP/WS 调用，类型对齐 proto
+│       ├── store.ts         # pinia 模块状态
+│       ├── components/
+│       │   ├── ScoreBoard.vue   # 成员余额表（瓶/个换算展示）
+│       │   ├── RecordDialog.vue # 记分弹层（仅 owner/admin 可操作）
+│       │   └── RankCards.vue    # 喝最多/欠最多/酒王/总进度
+│       └── pages/
+│           ├── join.vue    # 进房：wx.scanCode 扫码 / 手输 6 位房间号
+│           └── detail.vue  # 房间主页：记分板、统计卡片、流水/审计 Tab
+├── api/                     # 仅跨模块公共客户端（JWT 注入、错误信封）
+├── components/              # 仅跨模块公共组件
+├── realtime/                # WS 公共客户端：订阅、心跳、版本对账、重连
+├── store/                   # 平台级 pinia（auth、当前房间）
 └── utils/
 ```
+
+新模块 = 新建 `src/modules/<name>/` 自包含目录 + 在模块广场注册一次，
+不修改其他模块目录，从结构上避免并行开发的合并冲突。
 
 ## 3. 双端差异（条件编译）
 

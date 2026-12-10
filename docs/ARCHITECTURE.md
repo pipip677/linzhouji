@@ -41,12 +41,18 @@ backend/
     └── modules/
         ├── module.go            # 模块接口与注册表（预留的核心）
         └── drink/               # 喝酒记分（第一个业务模块）
-            ├── handler.go       # HTTP/WS 事件注册
-            ├── service.go       # 权限校验 + 业务规则
-            ├── store.go         # 本模块的表与查询
-            ├── domain.go        # 纯函数：瓶个换算、统计排名
-            └── domain_test.go
+            ├── domain.go        # 纯函数：瓶个换算、统计排名（零平台依赖）
+            ├── service.go       # service 层：用例、权限、事务（不 import net/http）
+            ├── server.go        # server 层：HTTP 路由、请求解析、统一响应
+            ├── store.go         # 数据层：本模块全部 SQL
+            ├── module.go        # Module 实现与依赖装配
+            ├── schema.sql       # 本模块建表迁移
+            └── *_test.go        # domain/service/server 各自单测
 ```
+
+模块内依赖单向：`server → service → store`，`service → domain`，
+domain 不依赖任何层；模块间禁止相互 import 内部包。强制分层规定与
+前端模块结构见 WORKFLOW.md 第 4 节。
 
 ### 模块接口（扩展点）
 

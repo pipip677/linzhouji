@@ -30,7 +30,7 @@ git pull --ff-only
 # ② 从最新 main 拉特性分支
 git switch -c feat/drink-score-record
 
-# ③ 小步开发，按语义频繁提交（提交规范见第 5 节）
+# ③ 小步开发，按语义频繁提交（提交规范见第 6 节）
 git add -p
 git commit -m "feat(drink): 新增记分流水写入与欠账校验"
 
@@ -59,13 +59,86 @@ git switch main && git pull --ff-only && git branch -d feat/drink-score-record
 ## 3. 合并到 main 的规定
 
 - 唯一合并方式：**Squash and merge**。main 上一个 PR 对应一个语义提交，
-  合并标题必须符合 Conventional Commits（见第 5 节）
+  合并标题必须符合 Conventional Commits（见第 6 节）
 - 合并后立即删除远程特性分支，本地分支用 `git branch -d` 清理
 - main 的每次合并都应可部署、可回滚；不允许「先合进去后面再补」的半成品
 - 合并到 main 即触发测试环境部署（部署方式见 DEPLOY.md），部署失败按 hotfix 处理
-- 仓库建立远端后，按第 7 节清单配置分支保护，把上述规定变成 GitHub 强制项
+- 仓库建立远端后，按第 8 节清单配置分支保护，把上述规定变成 GitHub 强制项
 
-## 4. Proto First 与数据库迁移规定
+## 4. 分层与模块结构（强制）
+
+本节是模块开发的结构规定，目的是让多人并行时各写各的目录，把合并冲突
+压缩到极少数公共文件。新模块开工**必须从 service 层、server 层起步**，
+不允许把 HTTP、业务、SQL 混写在一个文件里。
+
+### 4.1 后端模块标准结构
+
+每个业务模块固定落在 `backend/internal/modules/<name>/`，文件职责如下：
+
+| 文件 | 层 | 职责 | 禁止事项 |
+| --- | --- | --- | --- |
+| `domain.go` | 领域层 | 纯函数业务规则（瓶个换算、排名、校验） | 禁止 import `net/http`、`database/sql` 等平台包，必须可零依赖单测 |
+| `service.go` | service 层 | 业务用例：权限校验、事务编排、调用 store 与 domain | 禁止 import `net/http`；入参出参用普通结构体，保证脱离 HTTP 可单测 |
+| `server.go` | server 层（HTTP） | 路由声明、请求解析与校验、调 service、用 apperr 写统一响应 | 禁止写业务规则、禁止直接写 SQL |
+| `store.go` | 数据层 | 本模块全部 SQL，只收 `*sql.DB`/`*sql.Tx` | 禁止出现 HTTP 类型、禁止拼业务分支 |
+| `module.go` + `schema.sql` | 装配 | Module 接口实现、依赖注入、本模块建表 | 不放业务逻辑 |
+
+依赖方向单向，反向依赖一律不允许：
+
+```
+server.go → service.go → store.go
+                ↓
+            domain.go（不依赖任何层）
+```
+
+- 模块之间禁止 import 对方的 internal 包，跨模块只能通过 platform 能力
+  与 proto 契约交互
+- 平台层（`internal/platform`、`auth`、`realtime`）只要暴露 HTTP，
+  同样按 service / server 两层拆分，规则不变
+- 每个层配各自的测试：`domain_test.go`（纯函数）、`service_test.go`
+  （权限与用例，注入 store 接口）、`server` 用 httptest 覆盖参数与状态码
+
+### 4.2 统一入口：cmd 全仓库唯一
+
+- `backend/cmd/jiuju/main.go` 是**全仓库唯一的 main 包、唯一
+  `ListenAndServe` 所在**
+- 模块清单、路由总注册、中间件装配只允许出现在 main.go；规模增长后
+  可整体抽到 `internal/server/server.go`，但全仓库仍只保留这一个注册点
+- 模块**禁止自建 cmd 目录、禁止自行监听端口、禁止在包级 `init()` 里
+  注册路由或建连接**
+- 模块对外只暴露：Module 接口实现与构造函数 `New(deps) Module`，
+  装配细节由统一入口掌握
+
+### 4.3 前端模块结构（uni-app）
+
+前端同样按模块自包含组织，页面、状态、接口封装不跨目录堆放：
+
+```
+frontend/src/
+├── modules/<name>/          # 与后端模块一一对应，如 modules/drink/
+│   ├── api.ts               # 本模块 HTTP/WS 调用，类型对齐 proto
+│   ├── store.ts             # pinia 模块状态
+│   ├── components/          # 仅本模块使用的组件
+│   └── pages/ 或 views/     # 本模块页面
+├── api/                     # 仅放跨模块公共客户端（JWT 注入、错误信封）
+├── components/              # 仅放跨模块公共组件
+├── realtime/                # WS 公共客户端
+└── pages/                   # 模块广场、我的等平台级页面
+```
+
+- 模块内部文件不许被其他模块直接 import；跨模块交互只走公共 store 与 API 契约
+- 新增模块 = 新建 `src/modules/<name>/` + 在模块广场注册一次，不改别的模块目录
+
+### 4.4 合并冲突规避约定
+
+1. 每个模块的后端目录与前端目录完全独立，并行开发各自只碰自己的目录
+2. 公共文件（main.go 模块清单、proto、前端模块广场注册）的改动在分支
+   **最早一个提交**完成，后续提交不再回头改，缩小与主干的冲突面
+3. proto 契约在分支开头定稿（见第 5 节 Proto First），并行双方依赖同一份契约开发
+4. 确需修改公共组件/公共客户端时，在 PR 描述显式标注「公共文件变更」，
+   评审优先检查冲突面与影响范围
+
+## 5. Proto First 与数据库迁移规定
 
 ### 协议（proto/jiuju/v1/）
 
@@ -85,7 +158,7 @@ git switch main && git pull --ff-only && git branch -d feat/drink-score-record
 业务规则有争议时，先改 `docs/DOMAIN-DRINK.md`（或对应模块领域文档），
 再改代码；文档与实现不一致视为缺陷。
 
-## 5. 提交信息规范
+## 6. 提交信息规范
 
 Conventional Commits，中文描述：
 
@@ -105,7 +178,7 @@ Conventional Commits，中文描述：
   `Co-Authored-By: Claude Code <noreply@anthropic.com>`
 - 示例：`feat(drink): 撤销流水改为软删并写审计日志`
 
-## 6. 环境与发布晋升
+## 7. 环境与发布晋升
 
 | 环境 | 触发 | 数据 | 域名 |
 | --- | --- | --- | --- |
@@ -129,7 +202,7 @@ git push -u origin HEAD      # 开 PR，标题标 hotfix
 
 不允许在服务器上直接改代码/数据库「救火」；紧急处置后必须补 hotfix PR 留痕。
 
-## 7. GitHub 分支保护（已配置）
+## 8. GitHub 分支保护（已配置）
 
 仓库 <https://github.com/pipip677/shenmu-jiuju> 已公开并对 `main` 启用保护
 （公开仓库免费）。当前生效项与下列清单一致，后续调整在 Settings → Branches：
@@ -144,11 +217,15 @@ git push -u origin HEAD      # 开 PR，标题标 hotfix
 - [x] Restrict deletions（禁止删 main）
 - [x] Block force pushes
 
-## 8. 测试与评审自查清单
+## 9. 测试与评审自查清单
 
 每个 PR 合并前自查：
 
 - [ ] `make check`（后端 vet + race 测试）/ `npm run check`（前端）本地全绿
+- [ ] 新模块按第 4 节分层：domain / service / server / store / module 职责不串层，
+      service 不依赖 net/http、server 不写 SQL
+- [ ] 前端新功能落在 `src/modules/<name>/`，未跨模块直接 import 对方内部文件
+- [ ] 未新增 cmd 入口、未在 `init()` 里注册路由/建连接，装配只在统一入口
 - [ ] 新业务规则有单测；纯函数优先，平台/WX 相关能力靠接口隔离
 - [ ] proto/API 文档与实现一致；迁移只增不改且空库可启动
 - [ ] 权限矩阵（owner/admin/member）的每个分支至少一个用例覆盖
