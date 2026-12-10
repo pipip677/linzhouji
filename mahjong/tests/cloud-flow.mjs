@@ -75,6 +75,16 @@ eq(r.code, -1, '已冲正不能再冲')
 r = await call('reverse', { roomId, playerId: 'u_a', recordId: room.records[0].id })
 eq(r.code, -1, '非原收款人不能冲')
 
+// ---------- 改名权限 ----------
+room = (await call('rename', { roomId, operatorId: 'u_b', playerId: 'u_b', nickname: '南风改' })).data
+eq(room.players.u_b.nickname, '南风改', '成员可改自己昵称')
+r = await call('rename', { roomId, operatorId: 'u_b', playerId: 'u_c', nickname: '乱改' })
+eq(r.code, -1, '成员不能改他人昵称')
+room = (await call('rename', { roomId, operatorId: 'u_a', playerId: 'u_b', nickname: '南风' })).data
+eq(room.players.u_b.nickname, '南风', '房主可改他人昵称')
+room = (await call('rename', { roomId, operatorId: 'u_b', playerId: 'u_b', nickname: '   ' })).data
+eq(room.players.u_b.nickname, '南风', '空昵称不覆盖原昵称')
+
 // ---------- 结算 ----------
 const settled = (await call('settle', { roomId, hostId: 'u_a' })).data
 const s = settled.settlement

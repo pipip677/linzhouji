@@ -97,7 +97,18 @@ threw = false
 try { await api.kickPlayer({ roomId, hostId: 'u_a', targetId: 'u_b' }) } catch (e) { threw = true }
 assert(threw, '已参与给分不能被踢')
 
-// ---------- 7. 结算 ----------
+// ---------- 7. 改名：成员只能改自己，房主可改他人 ----------
+room = await api.renamePlayer({ roomId, operatorId: 'u_b', playerId: 'u_b', nickname: '南风改' })
+eq(room.players.u_b.nickname, '南风改', '成员可以改自己的昵称')
+threw = false
+try { await api.renamePlayer({ roomId, operatorId: 'u_b', playerId: 'u_c', nickname: '乱改' }) } catch (e) { threw = true }
+assert(threw, '成员不能改别人的昵称')
+room = await api.renamePlayer({ roomId, operatorId: 'u_a', playerId: 'u_b', nickname: '南风' })
+eq(room.players.u_b.nickname, '南风', '房主可以把成员昵称改回来')
+room = await api.renamePlayer({ roomId, operatorId: 'u_b', playerId: 'u_b', nickname: '   ' })
+eq(room.players.u_b.nickname, '南风', '空昵称不覆盖原昵称')
+
+// ---------- 8. 结算 ----------
 room = (await api.settleRoom({ roomId, hostId: 'u_a' })).room
 const s = room.settlement
 eq(s.netSum, 0, '零和校验通过')
@@ -116,14 +127,14 @@ if (s.pairs.length === 1) {
   assert(false, '本场景应恰好 1 笔转账')
 }
 
-// ---------- 8. 再来一局 ----------
+// ---------- 9. 再来一局 ----------
 room = await api.restartRoom({ roomId, hostId: 'u_a' })
 eq(room.status, 'playing', '再来一局后 playing')
 eq(room.records.length, 0, '流水清空')
 assert(room.order.every(id => room.players[id].score === room.startScore), '分数重置到起始分')
 eq(room.settlement, null, '结算数据清空')
 
-// ---------- 9. 5 人局 + 自定义起始分 ----------
+// ---------- 10. 5 人局 + 自定义起始分 ----------
 setIdentity('u_a', '东东')
 const r5 = (await api.createRoom({ nickname: '东东', capacity: 5, startScore: 50 })).room
 eq(r5.startScore, 50, '自定义起始分 50')
