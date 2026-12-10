@@ -42,7 +42,8 @@ AI 生成的提交结尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.c
 - 部署、分支保护与 hotfix 流程见 [docs/DEPLOY.md](docs/DEPLOY.md) 与
   [docs/WORKFLOW.md](docs/WORKFLOW.md) 第 3、6、7 节
 
-## 过渡期说明
+## 仓库与保护状态
 
-GitHub 远端与分支保护尚未配置（建仓指引见 WORKFLOW 第 7 节）。远端就位前
-允许直接提交本地 main；远端一旦建好，后续所有变更一律走分支 + PR。
+远端 <https://github.com/pipip677/shenmu-jiuju>（公开仓库），main 已启用
+分支保护：必须 PR、CI 检查 `backend` 必过、分支须与 main 同步、禁止 force
+push 与删除。所有变更一律走分支 + PR，无例外。
