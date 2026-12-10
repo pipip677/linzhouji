@@ -56,6 +56,13 @@
         },
         "usingComponents" : true
     },
+    "h5" : {
+        "router" : {
+            "base" : "/linzhouji/"
+        },
+        "publicPath" : "/linzhouji/",
+        "title" : "麟州集"
+    },
     "mp-alipay" : {
         "usingComponents" : true
     },
