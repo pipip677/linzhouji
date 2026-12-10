@@ -68,6 +68,15 @@
       </view>
     </view>
 
+    <!-- 结算待确认：房主发起后，任意一名其他玩家确认才生效 -->
+    <view v-if="pendingSettle" class="mj-card pending-bar">
+      <view class="pb-left">
+        <text class="pb-title">⏳ 结算待确认</text>
+        <text class="pb-sub">{{ isHost ? '已发起结算，任意一名玩家确认后生效' : '房主发起结算，核对下方明细后直接确认或稍后' }}</text>
+        <text class="pb-detail">{{ pendingDetail }}</text>
+      </view>
+    </view>
+
     <!-- 流水 -->
     <view class="records">
       <view class="rec-head">
@@ -102,8 +111,17 @@
 
     <!-- 底部 -->
     <view class="foot safe-bottom">
-      <view v-if="isHost" class="mj-btn mj-btn-gold settle-btn" @click="settle" :class="{ dim: room.status !== 'playing' }">
-        {{ room.status === 'settled' ? '查看结算' : '结算' }}
+      <view
+        v-if="isHost"
+        class="mj-btn mj-btn-gold settle-btn"
+        @click="settle"
+        :class="{ dim: room.status === 'waiting' }"
+      >
+        {{ room.status === 'settled' ? '查看结算' : pendingSettle ? '撤回结算' : '发起结算' }}
+      </view>
+      <view v-else-if="pendingSettle" class="settle-actions">
+        <view class="later-btn" @click="deferSettle">稍后</view>
+        <view class="mj-btn mj-btn-gold settle-btn confirm-btn" @click="confirmSettle">确认结算</view>
       </view>
       <view class="foot-links">
         <text v-if="isHost" class="fl" @click="hostPanel">房主操作</text>
@@ -184,6 +202,17 @@ export default {
     },
     isHost() {
       return !!(this.room && this.room.hostId === this.me.playerId)
+    },
+    // 房主发起、等待任意一名玩家确认的结算请求
+    pendingSettle() {
+      return this.room ? this.room.pendingSettlement || null : null
+    },
+    // 待确认的转账明细，直接展示在横幅上，玩家不用再弹窗核对
+    pendingDetail() {
+      const preview = this.pendingSettle && this.pendingSettle.preview
+      const pairs = (preview && preview.pairs) || []
+      if (!pairs.length) return '双方无分差，无需转账'
+      return pairs.map(p => `${p.payer.nickname} → ${p.payee.nickname} ${p.points} 分`).join('；')
     },
     recordsDesc() {
       if (!this.room) return []
@@ -331,6 +360,7 @@ export default {
     },
     openGive(toId) {
       if (toId === this.me.playerId) return this.editMyName() // 点自己的卡 = 改昵称
+      if (this.pendingSettle) return uni.showToast({ title: '结算确认中，暂停记分', icon: 'none' })
       if (this.room.status !== 'playing') return
       this.sheet = { show: true, toId }
     },
@@ -354,7 +384,7 @@ export default {
     },
     tapRecord(r) {
       const ops = []
-      if (this.room.status === 'playing' && r.to === this.me.playerId && !r.reverseOf) {
+      if (this.room.status === 'playing' && !this.pendingSettle && r.to === this.me.playerId && !r.reverseOf) {
         ops.push(`↩ 反向转一笔（${r.amount} 分）`)
       }
       ops.push('复制该笔')
@@ -522,16 +552,66 @@ export default {
         },
       })
     },
+    // 房主点「结算」：发起待确认请求；已发起时再点 = 撤回
     async settle() {
       if (this.room.status === 'settled') {
         return this.goSettle()
       }
+      if (this.pendingSettle) {
+        return this.cancelSettle()
+      }
+      uni.showModal({
+        title: '发起结算',
+        content: '结算需要任意一名玩家确认后才生效，确认期间暂停记分。现在发起？',
+        confirmText: '发起',
+        success: async res => {
+          if (!res.confirm) return
+          try {
+            const room = await api.requestSettle({ roomId: this.roomId, hostId: this.me.playerId })
+            store.room = room
+            uni.showToast({ title: '已发起，等待玩家确认', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message || '发起结算失败', icon: 'none' })
+          }
+        },
+      })
+    },
+    // 房主撤回结算请求（或玩家点「稍后」），恢复记分
+    cancelSettle() {
+      uni.showModal({
+        title: '撤回结算',
+        content: '撤回后恢复记分，确定继续本局？',
+        confirmText: '撤回',
+        success: async res => {
+          if (!res.confirm) return
+          try {
+            const room = await api.cancelSettle({ roomId: this.roomId, playerId: this.me.playerId })
+            store.room = room
+            uni.showToast({ title: '已撤回结算', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message || '撤回失败', icon: 'none' })
+          }
+        },
+      })
+    },
+    // 玩家点「稍后」：撤回本次结算请求，直接回到记账
+    async deferSettle() {
       try {
-        const { room } = await api.settleRoom({ roomId: this.roomId, hostId: this.me.playerId })
+        const room = await api.cancelSettle({ roomId: this.roomId, playerId: this.me.playerId })
+        store.room = room
+        uni.showToast({ title: '稍后结算，继续记账', icon: 'none' })
+      } catch (e) {
+        uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+      }
+    },
+    // 玩家点「确认结算」：直接结算，不再弹二次确认
+    async confirmSettle() {
+      try {
+        const { room } = await api.confirmSettle({ roomId: this.roomId, playerId: this.me.playerId })
         store.room = room
         uni.reLaunch({ url: '/pages/settle/index' })
       } catch (e) {
-        uni.showToast({ title: e.message || '结算失败', icon: 'none' })
+        uni.showToast({ title: e.message || '确认结算失败', icon: 'none' })
       }
     },
     goSettle() {
@@ -943,6 +1023,43 @@ export default {
   font-size: 28rpx;
 }
 
+/* 结算待确认横幅 */
+.pending-bar {
+  margin-top: 26rpx;
+  padding: 22rpx 26rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  border: 2rpx solid #f0d9a6;
+  background: linear-gradient(90deg, #fff9ec, #ffffff);
+}
+
+.pb-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  min-width: 0;
+}
+
+.pb-title {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #8a6d1d;
+}
+
+.pb-sub {
+  font-size: 22rpx;
+  color: #9a8a63;
+}
+
+.pb-detail {
+  font-size: 24rpx;
+  color: #5b4a1f;
+  margin-top: 6rpx;
+  line-height: 1.45;
+}
+
 /* 底部 */
 .foot {
   position: fixed;
@@ -961,6 +1078,30 @@ export default {
 
 .settle-btn {
   height: 88rpx;
+}
+
+/* 玩家待确认：稍后 + 确认结算并排，稍后在左 */
+.settle-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 18rpx;
+}
+
+.later-btn {
+  flex: 0 0 30%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  border-radius: 16rpx;
+  background: #eef3f0;
+  color: #5b7a6c;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.confirm-btn {
+  flex: 1;
 }
 
 .foot-links {

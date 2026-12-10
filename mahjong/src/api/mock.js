@@ -147,6 +147,11 @@ function assertPlaying(room) {
   if (room.status === 'settled') throw new Error('本局已结算，请房主「再来一局」')
 }
 
+// 房主发起结算后，等任意一名玩家确认期间冻结记分，避免确认的明细和最终账对不上
+function assertNotSettling(room) {
+  if (room.pendingSettlement) throw new Error('结算确认中，请先撤回或确认结算')
+}
+
 function playerOf(room, playerId) {
   const p = room.players[playerId]
   if (!p) throw new Error('你不是该房间成员')
@@ -178,6 +183,7 @@ export async function createRoom({ nickname, capacity = 4, startScore = DEFAULT_
 export async function joinRoom({ roomId, nickname }) {
   const room = assertRoom(roomId)
   assertPlaying(room)
+  assertNotSettling(room)
   const ids = Object.keys(room.players)
   if (ids.length >= room.capacity) throw new Error(`房间已满（${ids.length}/${room.capacity}）`)
   const me = getIdentity()
@@ -217,6 +223,7 @@ export async function startRoom({ roomId, hostId }) {
 export async function givePoints({ roomId, fromId, toId, amount, type = 'normal', reverseOf = null }) {
   const room = assertRoom(roomId)
   assertPlaying(room)
+  assertNotSettling(room)
   const from = playerOf(room, fromId)
   const to = playerOf(room, toId)
   if (fromId === toId) throw new Error('不能给自己转分')
@@ -267,6 +274,7 @@ export async function reverseTransfer({ roomId, playerId, recordId }) {
 export async function updateStartScore({ roomId, hostId, startScore }) {
   const room = assertRoom(roomId)
   if (room.hostId !== hostId) throw new Error('只有房主能改起始分数')
+  assertNotSettling(room)
   room.startScore = normalizeStartScore(startScore)
   saveRoom(room)
   return room
@@ -288,6 +296,7 @@ export async function renamePlayer({ roomId, operatorId, playerId, nickname }) {
 export async function kickPlayer({ roomId, hostId, targetId }) {
   const room = assertRoom(roomId)
   if (room.hostId !== hostId) throw new Error('只有房主能踢人')
+  assertNotSettling(room)
   const p = room.players[targetId]
   if (!p) throw new Error('该玩家不存在')
   if (targetId === hostId) throw new Error('不能踢自己')
@@ -298,11 +307,8 @@ export async function kickPlayer({ roomId, hostId, targetId }) {
   return room
 }
 
-// 结算（房主）：按最终分差（相对起始分）生成转账明细（单位：分）
-export async function settleRoom({ roomId, hostId }) {
-  const room = assertRoom(roomId)
-  if (room.hostId !== hostId) throw new Error('只有房主能结算')
-  assertPlaying(room)
+// 结算明细计算：按最终分差（相对起始分）生成转账明细（单位：分）
+function buildSettlement(room) {
   const base = room.startScore
   const players = room.order.map(id => room.players[id]).filter(Boolean)
 
@@ -333,20 +339,60 @@ export async function settleRoom({ roomId, hostId }) {
     if (l.rest === 0) losses.shift()
   }
 
-  room.settlement = {
+  const now = Date.now()
+  return {
     roomId: room.roomId,
     startScore: base,
     list, // 按净输赢降序（排名）
     pairs,
     netSum, // 应为 0
-    settledAt: Date.now(),
-    duration: (room.settledAt || Date.now()) - (room.startedAt || room.createdAt),
+    settledAt: now,
+    duration: now - (room.startedAt || room.createdAt),
   }
-  room.status = 'settled'
-  room.settledAt = Date.now()
-  room.settlement.duration = room.settledAt - (room.startedAt || room.createdAt)
+}
+
+// 发起结算（房主）：进入「待确认」，任意一名其他玩家确认后才真正结算
+export async function requestSettle({ roomId, hostId }) {
+  const room = assertRoom(roomId)
+  if (room.hostId !== hostId) throw new Error('只有房主能发起结算')
+  assertPlaying(room)
+  if (room.pendingSettlement) throw new Error('已发起结算，正在等待玩家确认')
+  if (room.order.filter(id => room.players[id]).length < 2) throw new Error('至少需要 2 人才能结算')
+
+  const preview = buildSettlement(room)
+  room.pendingSettlement = {
+    requestedBy: hostId,
+    requestedAt: Date.now(),
+    preview: { startScore: preview.startScore, list: preview.list, pairs: preview.pairs, netSum: preview.netSum },
+  }
   saveRoom(room)
-  return { room, settlement: room.settlement }
+  return room
+}
+
+// 确认结算（任意一名非房主成员）：确认后立即结算，按当前分数生成结算单
+export async function confirmSettle({ roomId, playerId }) {
+  const room = assertRoom(roomId)
+  if (!room.pendingSettlement) throw new Error('房主还没发起结算')
+  playerOf(room, playerId)
+  if (playerId === room.hostId) throw new Error('需要其他玩家确认，房主不能自己确认')
+
+  const settlement = buildSettlement(room)
+  room.settlement = settlement
+  room.status = 'settled'
+  room.settledAt = settlement.settledAt
+  room.pendingSettlement = null
+  saveRoom(room)
+  return { room, settlement }
+}
+
+// 撤回结算：房主撤回，或玩家点「稍后」撤回本次请求，房间回到正常记账
+export async function cancelSettle({ roomId, playerId }) {
+  const room = assertRoom(roomId)
+  playerOf(room, playerId)
+  if (!room.pendingSettlement) throw new Error('当前没有待确认的结算')
+  room.pendingSettlement = null
+  saveRoom(room)
+  return room
 }
 
 // 再来一局（房主）：重置分数与流水
@@ -373,6 +419,7 @@ export async function leaveRoom({ roomId, playerId }) {
   const room = assertRoom(roomId)
   const me = room.players[playerId]
   if (!me) throw new Error('你不是该房间成员')
+  assertNotSettling(room)
 
   if (room.hostId === playerId) {
     if (room.status === 'playing' || room.status === 'settled') {
