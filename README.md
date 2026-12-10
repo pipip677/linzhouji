@@ -73,6 +73,7 @@ curl localhost:8090/healthz
 - [x] proto 契约、HTTP/WS 接口文档、模块扩展接口
 - [x] SQLite 迁移编排、模块注册装配、健康检查、模块广场接口
 - [x] 完整开发流程规定：[WORKFLOW.md](docs/WORKFLOW.md)（拉分支→测试→PR→Squash 合并）
-- [ ] 微信登录与 JWT、房间/成员 HTTP 接口与权限矩阵
-- [ ] drink 记分 service/store/handler、WS Hub 与版本号对账
+- [x] 微信登录与 JWT（code2session、HS256 自签 token、鉴权中间件、dev-login 测试通道、`/v1/me`）
+- [ ] 房间/成员 HTTP 接口与权限矩阵
+- [ ] drink 记分 service/store/server、WS Hub 与版本号对账
 - [ ] uni-app 前端工程初始化与端到端验收场景

@@ -11,6 +11,8 @@
 | 方法 | 路径 | 说明 | 请求体 | 响应 |
 | --- | --- | --- | --- | --- |
 | POST | `/auth/wx-login` | code 换 token | `WxLoginRequest` | `WxLoginResponse` |
+| POST | `/auth/dev-login` | 开发期临时账号，仅 `JIUJU_DEV_LOGIN=1` 时存在，否则 404 | `{nickname}` | `WxLoginResponse` |
+| GET | `/me` | 当前登录用户（需认证） | — | `User` |
 | GET | `/modules` | 模块广场（预留机制） | — | `ListModulesResponse` |
 | GET | `/healthz` `/readyz` | 存活/就绪（免认证） | — | 纯文本 |
 
@@ -74,8 +76,11 @@
 
 | code | HTTP | 触发场景 |
 | --- | --- | --- |
+| `BAD_REQUEST` | 400 | 请求体非法、必填字段缺失 |
 | `UNAUTHORIZED` | 401 | 缺/坏 token，WS 握手失败 |
+| `WX_LOGIN_FAILED` | 401 | code2session 失败（code 失效/凭证配置错误） |
 | `FORBIDDEN` | 403 | 角色不足、admin 越权管 admin |
+| `NOT_FOUND` | 404 | 通用不存在（如未开启的 dev-login 端点） |
 | `ROOM_NOT_FOUND` | 404 | 房间号不存在或已关房 |
 | `MEMBER_NOT_FOUND` | 404 | 记分目标不在房间 |
 | `DEBT_NOT_ALLOWED` | 422 | 关欠账后试图打成负余额 |

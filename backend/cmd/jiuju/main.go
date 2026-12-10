@@ -1,4 +1,5 @@
 // 神木酒局服务入口：装配配置、存储、模块清单与 HTTP 路由，不含业务逻辑。
+// 全仓库唯一 main 包与路由总注册点（WORKFLOW 第 4.2 节）。
 package main
 
 import (
@@ -11,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pipip677/shenmu-jiuju/internal/auth"
 	"github.com/pipip677/shenmu-jiuju/internal/config"
 	"github.com/pipip677/shenmu-jiuju/internal/modules"
 	"github.com/pipip677/shenmu-jiuju/internal/modules/drink"
@@ -38,21 +40,39 @@ func main() {
 		log.Fatalf("数据库迁移失败: %v", err)
 	}
 
-	mux := http.NewServeMux()
-	registerHealth(mux, db)
-	registerModules(mux, mods)
+	// 平台鉴权层装配（store → service → server，依赖单向）。
+	authStore := auth.NewStore(db)
+	wxClient := auth.NewHTTPWxClient(cfg.WxAppID, cfg.WxAppSecret)
+	authSvc := auth.NewService(authStore, wxClient, cfg.JWTSecret, cfg.JWTTTL, cfg.DevLogin)
+	authSrv := auth.NewServer(authSvc)
+
+	rootMux := http.NewServeMux()
+	registerHealth(rootMux, db)
+	registerModules(rootMux, mods)
+
+	// 公开路由：登录与健康检查。
+	authSrv.RegisterRoutes(rootMux)
+
+	// 受保护路由：模块路由统一挂在鉴权中间件之后。
+	protectedMux := http.NewServeMux()
+	protectedMux.HandleFunc("GET /v1/me", func(w http.ResponseWriter, req *http.Request) {
+		writeJSON(w, http.StatusOK, auth.MustCurrentUser(req.Context()))
+	})
 	for _, mod := range mods {
-		mod.RegisterRoutes(mux)
+		mod.RegisterRoutes(protectedMux)
 	}
+	rootMux.Handle("/v1/rooms/", authSrv.Middleware(protectedMux))
+	rootMux.Handle("/v1/me", authSrv.Middleware(protectedMux))
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           withLogging(mux),
+		Handler:           withLogging(rootMux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	go func() {
-		log.Printf("神木酒局 API 监听 %s，已装载模块 %d 个", cfg.HTTPAddr, len(mods))
+		log.Printf("神木酒局 API 监听 %s，已装载模块 %d 个，dev-login=%v",
+			cfg.HTTPAddr, len(mods), cfg.DevLogin)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("HTTP 服务退出: %v", err)
 		}
