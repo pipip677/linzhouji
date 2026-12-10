@@ -20,23 +20,54 @@ linzhouji-api（Go 单二进制 + SQLite，mingli-net 内网，不暴露宿主�
 
 ## 2. 服务器首次部署
 
+> 网络约束：测试服务器无法直连 docker.io（拉取 golang/node/nginx 官方镜像
+> 超时），因此采用「本地跨架构构建 → save 分发 → 服务器 load」的离线镜像方案，
+> 不在服务器执行镜像构建。
+
 ```bash
-# 1. 拉代码（GitHub 仓库建好后）
+# 1. 服务器拉代码（公开仓库免凭证）
 ssh sunan
-git clone <repo> ~/linzhouji/src
-cd ~/linzhouji/src/backend
-cp .env.example ../.env
-vim ../.env        # 填 LINZHOUJI_JWT_SECRET（openssl rand -hex 32）、微信 AppID/Secret
-
+git clone https://github.com/pipip677/linzhouji ~/linzhouji/src
+cd ~/linzhouji/src
+openssl rand -hex 32   # 生成 JWT secret
+cat > .env <<'EOF'
+LINZHOUJI_JWT_SECRET=<上一步生成>
+LINZHOUJI_DEV_LOGIN=1
+LINZHOUJI_HTTP_ADDR=:8090
+LINZHOUJI_DB_PATH=/data/app.db
+LINZHOUJI_ROOM_MAX_MEMBER=50
+EOF
+chmod 600 .env
 mkdir -p ~/linzhouji/data
-
-# 2. 构建启动（compose 文件里的卷路径与 ~/linzhouji/data 对齐）
-docker compose -f deploy/docker-compose.yml up -d --build
-
-# 3. 入口 nginx 加 location 片段（见 deploy/nginx-linzhouji.conf.snippet），
-#    只读挂载的配置用 root 临时容器改写（与 orbit/custom-audio 同方法），
-#    nginx -t && nginx -s reload
 ```
+
+本地（Apple Silicon 需指定 amd64，与服务器 x86_64 对齐）：
+
+```bash
+# 后端镜像
+docker buildx build --platform linux/amd64 -t linzhouji-api:dev \
+  -f backend/deploy/Dockerfile --load backend/
+# 前端镜像
+docker buildx build --platform linux/amd64 -t linzhouji-web:dev \
+  -f frontend/deploy/Dockerfile --load frontend/
+# 打包分发
+docker save linzhouji-api:dev linzhouji-web:dev | gzip > /tmp/linzhouji-images.tgz
+scp /tmp/linzhouji-images.tgz sunan:/tmp/
+```
+
+服务器加载并启动（`--no-build` 直接用 load 进来的镜像）：
+
+```bash
+ssh sunan
+docker load < /tmp/linzhouji-images.tgz
+cd ~/linzhouji/src/backend/deploy
+LINZHOUJI_DATA_DIR=/home/sunan/linzhouji/data docker compose up -d --no-build
+docker ps | grep linzhouji
+```
+
+入口 nginx 加 location 片段（配置在宿主机 root 拥有、容器只读挂载，
+用 root 临时容器改写，与 orbit/custom-audio 同方法），完成后
+`docker exec ai-mingli-nginx-1 nginx -t && nginx -s reload`。
 
 ## 3. 验证
 

@@ -28,3 +28,9 @@ coverage/
 .idea/
 .vscode/
 *.swp
+
+# Go vendor（本地镜像构建用，不入库；CI 走 go mod）
+backend/vendor/
+
+# 交叉编译产物（镜像构建用，不入库）
+backend/deploy/bin/

@@ -1,20 +1,12 @@
-# 麟州集后端镜像：纯 Go 静态构建（modernc.org/sqlite 免 CGO），scratch 运行。
-FROM golang:1.23-alpine AS build
-WORKDIR /src
-
-# 先装依赖以利用层缓存
-COPY go.mod go.sum ./
-RUN go mod download
-
-COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build \
-    -ldflags="-s -w" -o /out/linzhouji ./cmd/linzhouji
+# 麟州集后端运行镜像。Go 二进制在镜像外交叉编译（见 deploy/build.sh），
+# 本文件只负责打包，不在容器内编译，规避 QEMU 模拟构建的不稳定。
+# 前置：deploy/bin/linzhouji 为 linux/amd64 静态二进制（CGO_ENABLED=0）。
+FROM alpine:3.20 AS certs
+RUN apk add --no-cache ca-certificates
 
 FROM scratch
-# 健康检查与 TLS 根证书（微信 API 是 HTTPS）
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build /out/linzhouji /usr/local/bin/linzhouji
-# 数据卷，compose 挂宿主目录
+COPY --from=certs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY deploy/bin/linzhouji /usr/local/bin/linzhouji
 VOLUME ["/data"]
 EXPOSE 8090
 ENTRYPOINT ["/usr/local/bin/linzhouji"]
