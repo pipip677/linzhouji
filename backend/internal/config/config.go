@@ -15,6 +15,7 @@ type Config struct {
 	WxAppID       string
 	WxAppSecret   string
 	RoomMaxMember int
+	DevLogin      bool
 }
 
 // Load 从环境变量读取，缺失关键项时返回错误由 main 决定是否退出。
@@ -27,6 +28,7 @@ func Load() Config {
 		WxAppID:       getenv("JIUJU_WX_APPID", ""),
 		WxAppSecret:   getenv("JIUJU_WX_APP_SECRET", ""),
 		RoomMaxMember: getenvInt("JIUJU_ROOM_MAX_MEMBER", 50),
+		DevLogin:      getenv("JIUJU_DEV_LOGIN", "") == "1",
 	}
 }
 
