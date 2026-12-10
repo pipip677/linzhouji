@@ -30,6 +30,9 @@ CI 全绿、分支跟上最新 main、自查清单全部勾选后才可合并。
 
 ## 自查
 
+- [ ] 后端模块遵守 WORKFLOW 第 4 节分层（domain/service/server/store/module 不串层，
+      service 不依赖 net/http，server 不写 SQL），未新增 cmd 入口
+- [ ] 前端代码落在对应 `src/modules/<name>/`，未跨模块 import 内部文件
 - [ ] 无 `.env`、密钥、`*.db`、`node_modules` 入库
 - [ ] 提交信息符合 Conventional Commits
 - [ ] 文档（README / docs/）随代码一起更新

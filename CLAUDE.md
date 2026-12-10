@@ -33,6 +33,18 @@ AI 生成的提交结尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.c
 
 ## 工程约定
 
+- **模块强制分层（WORKFLOW 第 4 节，开工从 service、server 两层起步）**：
+  每个 `internal/modules/<name>/` 固定含 `domain.go`（纯函数零平台依赖）、
+  `service.go`（用例/权限/事务，禁止 import net/http）、`server.go`
+  （HTTP 路由与请求解析，禁止写 SQL 和业务规则）、`store.go`（全部 SQL）、
+  `module.go`+`schema.sql`（装配与迁移）；依赖单向 server→service→store→domain，
+  模块间禁止 import 对方内部包
+- **cmd 全仓库唯一**：只有 `cmd/jiuju/main.go` 能做 main 包与 ListenAndServe，
+  模块清单与路由总注册只在统一入口；模块禁止自建 cmd、禁止 init() 里注册路由/建连接，
+  只暴露 `New(deps) Module`
+- **前端同样分模块**：uni-app 代码放 `src/modules/<name>/{api.ts,store.ts,
+  components/,pages/}`，与后端模块一一对应；跨模块只走公共 store 与 API 契约，
+  不直接 import 对方内部文件
 - 后端分层：`cmd` 只装配；`internal/platform` 平台能力（房间/成员/房号）；
   `internal/modules/<name>` 业务模块，实现 Module 接口（自带迁移与路由），
   模块间不跨读对方的表；领域纯函数放 `domain.go` 并配单测
@@ -40,7 +52,7 @@ AI 生成的提交结尾保留 `Co-Authored-By: Claude Code <noreply@anthropic.c
 - WS 只推事件不承载权威状态；事件带房间 version，客户端版本跳跃即拉 HTTP 快照对账
 - 不入库：`.env`、`*.db`、`node_modules/`、dist 产物
 - 部署、分支保护与 hotfix 流程见 [docs/DEPLOY.md](docs/DEPLOY.md) 与
-  [docs/WORKFLOW.md](docs/WORKFLOW.md) 第 3、6、7 节
+  [docs/WORKFLOW.md](docs/WORKFLOW.md) 第 3、7、8 节
 
 ## 仓库与保护状态
 

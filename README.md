@@ -30,20 +30,25 @@ shenmu-jiuju/
 │   ├── DOMAIN-DRINK.md      # 神木喝酒记分领域规则（业务唯一来源）
 │   ├── ARCHITECTURE.md      # 架构、模块预留机制、实时同步设计
 │   ├── API.md               # HTTP/WS 接口与错误码
-│   ├── WORKFLOW.md          # 分支/提交/PR/合并/发布的强制流程规定
+│   ├── WORKFLOW.md          # 分支/PR/分层结构/发布的强制流程规定（第 4 节为模块分层）
 │   └── DEPLOY.md            # 测试期 mingli.bond 部署
 ├── CLAUDE.md                # AI 协作常驻指令（WORKFLOW 的精简强制版）
 └── .github/                 # CI、PR 与 Issue 模板、分支保护清单见 WORKFLOW
 ├── backend/
-│   ├── cmd/jiuju/           # 入口：装配，不含业务
+│   ├── cmd/jiuju/           # 唯一 main 包与路由总注册入口，不含业务
 │   ├── internal/
 │   │   ├── platform/        # 房间号等平台基础能力
 │   │   ├── modules/         # 模块接口 + drink 喝酒记分（首个模块）
+│   │   │   └── drink/       # 固定分层 domain/service/server/store/module
 │   │   ├── storage/         # SQLite 与迁移编排
 │   │   ├── auth/ realtime/ config/ apperr/
 │   └── deploy/              # Dockerfile、compose、nginx 片段
-└── frontend/                # uni-app 工程规划（初始化命令见该目录 README）
+└── frontend/                # uni-app，src/modules/<name>/ 按模块自包含
 ```
+
+> 后端模块强制 `domain → service → server → store` 单向分层、cmd 全仓库唯一、
+> 前端按模块分目录（减少并行开发合并冲突），完整规定见
+> [WORKFLOW.md 第 4 节](docs/WORKFLOW.md)。
 
 ## 模块预留怎么落地
 
