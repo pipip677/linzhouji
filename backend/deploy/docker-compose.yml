@@ -1,5 +1,6 @@
-# 麟州集后端编排。复用 ai-mingli 现网 docker 网络，不暴露宿主端口。
-# 首次：cp .env.example .env 并填好密钥与微信凭证；docker compose up -d --build
+# 麟州集测试环境编排。复用 ai-mingli 现网 docker 网络，不暴露宿主端口。
+# 首次：在仓库根准备 .env（LINZHOUJI_JWT_SECRET、LINZHOUJI_DEV_LOGIN=1）
+# 数据卷目录由 LINZHOUJI_DATA_DIR 指定，默认仓库同级 data。
 services:
   linzhouji-api:
     build:
@@ -9,15 +10,26 @@ services:
     container_name: linzhouji-api
     restart: unless-stopped
     env_file:
-      - ../.env
+      - ../../.env
     environment:
       LINZHOUJI_DB_PATH: /data/app.db
       LINZHOUJI_HTTP_ADDR: ":8090"
     volumes:
-      - ~/linzhouji/data:/data
+      - ${LINZHOUJI_DATA_DIR:-./data}:/data
     networks:
       - mingli-net
     mem_limit: 128m
+
+  linzhouji-web:
+    build:
+      context: ../../frontend
+      dockerfile: deploy/Dockerfile
+    image: linzhouji-web:dev
+    container_name: linzhouji-web
+    restart: unless-stopped
+    networks:
+      - mingli-net
+    mem_limit: 64m
 
 networks:
   mingli-net:
