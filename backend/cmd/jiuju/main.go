@@ -35,8 +35,11 @@ func main() {
 	}
 	defer db.Close()
 
+	// platform 存储是业务模块访问房间/成员能力的统一防腐入口。
+	platformStore := platform.NewStore(db)
+
 	// 模块清单：新模块在此加一行即可，平台代码零改动。
-	mods := []modules.Module{drink.New()}
+	mods := []modules.Module{drink.New(db, platformStore)}
 	if err := storage.Migrate(ctx, db, mods); err != nil {
 		log.Fatalf("数据库迁移失败: %v", err)
 	}
@@ -60,7 +63,7 @@ func main() {
 		writeJSON(w, http.StatusOK, auth.MustCurrentUser(req.Context()))
 	})
 	// platform 房间生命周期路由；微信凭证齐全时启用小程序码生成。
-	roomSvc := platform.NewService(platform.NewStore(db), cfg.RoomMaxMember)
+	roomSvc := platform.NewService(platformStore, cfg.RoomMaxMember)
 	if cfg.WxAppID != "" && cfg.WxAppSecret != "" {
 		tokenProvider := platform.NewHTTPTokenProvider(cfg.WxAppID, cfg.WxAppSecret)
 		qrClient := platform.NewHTTPWxacodeClient(tokenProvider, cfg.WxJoinPage)

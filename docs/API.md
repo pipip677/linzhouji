@@ -44,18 +44,20 @@
 
 ## 3. 喝酒记分模块（drink）
 
-| 方法 | 路径 | 权限 | 说明 |
-| --- | --- | --- | --- |
-| GET | `/rooms/{code}/drink/records?cursor=&limit=` | 成员 | 流水分页（最新在前） |
-| POST | `/rooms/{code}/drink/records` | owner/admin | 记分，body=`CreateDrinkRecordRequest` |
-| POST | `/rooms/{code}/drink/records/{id}/revoke` | owner/admin | 撤销（软删+审计），body=`RevokeDrinkRecordRequest` |
+| 方法 | 路径 | 权限 | 说明 | 状态 |
+| --- | --- | --- | --- | --- |
+| GET | `/rooms/{code}/drink/scoreboard` | 成员 | 记分板：成员余额/累计喝酒（含瓶个展示）+ 统计卡片 | ✅ |
+| GET | `/rooms/{code}/drink/records?cursor=&limit=` | 成员 | 流水分页（最新在前，含已撤销标记） | ✅ |
+| POST | `/rooms/{code}/drink/records` | owner/admin | 记分，body=`CreateDrinkRecordRequest` | ✅ |
+| POST | `/rooms/{code}/drink/records/{id}/revoke` | owner/admin | 撤销（软删+审计），成功 204 | ✅ |
 
 记分校验规则（服务端强制）：
 
-1. `delta != 0`，绝对值 ≤ 100（防误触/刷接口）
+1. `delta != 0`，绝对值 ≤ 100（防误触/刷接口），否则 `INVALID_DELTA`
 2. `allow_debt=false` 时，写入后目标余额必须 ≥ 0，否则返回 `DEBT_NOT_ALLOWED`
-3. 目标用户必须是本房间成员，否则 `MEMBER_NOT_FOUND`
-4. 写成功 → 房间 version+1 → 广播 `drink_record_added`
+3. 目标用户必须是本房间成员，否则 `MEMBER_NOT_FOUND`；操作者非 owner/admin 返回 `FORBIDDEN`
+4. 写成功 → 房间 version+1 → 审计 `drink_record_added`（WS 广播在 realtime 分支接入）
+5. 撤销为软删（`revoked/revoked_by/revoked_at`），统计自动排除，重复撤销返回 `RECORD_REVOKED`
 
 ## 4. WebSocket
 
@@ -100,6 +102,7 @@
 | `INVALID_DELTA` | 422 | delta 为 0 或超范围 |
 | `ROOM_FULL` | 422 | 成员上限（v1 限 50 人） |
 | `RATE_LIMITED` | 429 | 单用户写操作限流（10 次/秒） |
+| `RECORD_REVOKED` | 409 | 流水已撤销，重复操作 |
 | `INTERNAL` | 500 | 未预期错误，带 request_id |
 
 ## 6. 版本与兼容

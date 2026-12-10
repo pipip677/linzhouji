@@ -1,0 +1,230 @@
+// Package drink 喝酒记分模块 service 层：用例编排、权限与欠账规则，
+// 不 import net/http；房间/成员能力通过 platform.Store 防腐接口访问。
+package drink
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/pipip677/shenmu-jiuju/internal/platform"
+)
+
+// Service drink 用例层。
+type Service struct {
+	db      *sql.DB
+	store   *Store
+	rooms   *platform.Store
+	now     func() int64
+}
+
+func NewService(db *sql.DB, store *Store, rooms *platform.Store) *Service {
+	return &Service{
+		db:    db,
+		store: store,
+		rooms: rooms,
+		now:   func() int64 { return time.Now().Unix() },
+	}
+}
+
+// withNow 测试替换时钟。
+func (s *Service) withNow(now func() int64) *Service {
+	s.now = now
+	return s
+}
+
+// CreateRecord 记分：owner/admin 给任意成员加/减个，事务内完成全部校验与落库。
+func (s *Service) CreateRecord(ctx context.Context, code string, operatorID int64, in CreateRecordInput) (Record, error) {
+	if err := ValidateDelta(in.Delta); err != nil {
+		return Record{}, err
+	}
+
+	var out Record
+	err := s.withTx(ctx, func(tx DBTX) error {
+		room, err := s.rooms.GetActiveRoomInfoTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		// 仅房主/管理员可记分。
+		if _, err := s.rooms.RequireRoleTx(ctx, tx, room.ID, operatorID, platform.RoleOwner, platform.RoleAdmin); err != nil {
+			return err
+		}
+		// 目标必须是房间成员。
+		if err := s.rooms.IsMemberTx(ctx, tx, room.ID, in.TargetUserID); err != nil {
+			return platform.ErrNotMember
+		}
+
+		// 欠账校验：聚合目标当前余额后判断。
+		aggs, err := s.store.AggregateTx(ctx, tx, room.ID)
+		if err != nil {
+			return err
+		}
+		var balance int64
+		for _, a := range aggs {
+			if a.userID == in.TargetUserID {
+				balance = a.balance + int64(room.Settings.InitialScore)
+				break
+			}
+		}
+		if !CanApply(balance, in.Delta, room.Settings.AllowDebt) {
+			return ErrDebtNotAllowed
+		}
+
+		id, err := s.store.InsertRecordTx(ctx, tx, room.ID, in, operatorID, s.now())
+		if err != nil {
+			return err
+		}
+		if err := s.rooms.BumpVersionTx(ctx, tx, room.ID); err != nil {
+			return err
+		}
+		if err := s.rooms.InsertAuditTx(ctx, tx, room.ID, operatorID, "drink_record_added",
+			map[string]any{"recordId": id, "target": in.TargetUserID, "delta": in.Delta}, s.now()); err != nil {
+			return err
+		}
+		row, err := s.store.GetRecordTx(ctx, tx, room.ID, id)
+		if err != nil {
+			return err
+		}
+		out = s.decorate(ctx, tx, room, row)
+		return nil
+	})
+	return out, err
+}
+
+// RevokeRecord 撤销流水（软删），仅 owner/admin，撤销后统计自动排除。
+func (s *Service) RevokeRecord(ctx context.Context, code string, operatorID, recordID int64) error {
+	return s.withTx(ctx, func(tx DBTX) error {
+		room, err := s.rooms.GetActiveRoomInfoTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		if _, err := s.rooms.RequireRoleTx(ctx, tx, room.ID, operatorID, platform.RoleOwner, platform.RoleAdmin); err != nil {
+			return err
+		}
+		if err := s.store.RevokeRecordTx(ctx, tx, room.ID, recordID, operatorID, s.now()); err != nil {
+			return err
+		}
+		if err := s.rooms.BumpVersionTx(ctx, tx, room.ID); err != nil {
+			return err
+		}
+		return s.rooms.InsertAuditTx(ctx, tx, room.ID, operatorID, "drink_record_revoked",
+			map[string]any{"recordId": recordID}, s.now())
+	})
+}
+
+// ScoreBoard 房间记分视图：成员余额/累计 + 统计卡片，房间成员可见。
+func (s *Service) ScoreBoard(ctx context.Context, code string, userID int64) (ScoreView, error) {
+	room, err := s.rooms.GetActiveRoomInfo(ctx, code)
+	if err != nil {
+		return ScoreView{}, err
+	}
+	if err := s.rooms.IsMemberTx(ctx, s.rooms.DB(), room.ID, userID); err != nil {
+		return ScoreView{}, err
+	}
+
+	members, err := s.rooms.ListMembers(ctx, room.ID)
+	if err != nil {
+		return ScoreView{}, err
+	}
+	aggs, err := s.store.AggregateTx(ctx, s.rooms.DB(), room.ID)
+	if err != nil {
+		return ScoreView{}, err
+	}
+	aggByUser := make(map[int64]memberAgg, len(aggs))
+	for _, a := range aggs {
+		aggByUser[a.userID] = a
+	}
+
+	scores := make([]MemberScore, 0, len(members))
+	totals := make([]MemberTotals, 0, len(members))
+	for _, m := range members {
+		agg := aggByUser[m.UserID]
+		balance := agg.balance + int64(room.Settings.InitialScore)
+		score := MemberScore{
+			UserID:     m.UserID,
+			Nickname:   m.Nickname,
+			AvatarURL:  m.Avatar,
+			Role:       m.Role,
+			Balance:    balance,
+			DrunkTotal: agg.drunkTotal,
+			Display:    FormatBottleUnits(balance, room.Settings.BottleSize),
+		}
+		scores = append(scores, score)
+		totals = append(totals, MemberTotals{
+			UserID: m.UserID, Nickname: m.Nickname,
+			Balance: balance, DrunkTotal: agg.drunkTotal,
+		})
+	}
+
+	return ScoreView{
+		Members:   scores,
+		RankCards: BuildRankCards(totals, room.Settings.BottleSize),
+	}, nil
+}
+
+// RecordsPage 流水分页，房间成员可见。
+func (s *Service) RecordsPage(ctx context.Context, code string, userID, cursor int64, limit int) ([]Record, int64, error) {
+	room, err := s.rooms.GetActiveRoomInfo(ctx, code)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := s.rooms.IsMemberTx(ctx, s.rooms.DB(), room.ID, userID); err != nil {
+		return nil, 0, err
+	}
+	rows, next, err := s.store.ListRecords(ctx, room.ID, cursor, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	members, err := s.rooms.ListMembers(ctx, room.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	nameByID := make(map[int64]platform.RoomMember, len(members))
+	for _, m := range members {
+		nameByID[m.UserID] = m
+	}
+	out := make([]Record, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, recordToView(row, room.Code, nameByID))
+	}
+	return out, next, nil
+}
+
+// decorate 事务内把存储行转成对外结构并补昵称。
+func (s *Service) decorate(ctx context.Context, tx DBTX, room platform.RoomInfo, row recordRow) Record {
+	members, _ := s.rooms.ListMembersTx(ctx, tx, room.ID)
+	nameByID := make(map[int64]platform.RoomMember, len(members))
+	for _, m := range members {
+		nameByID[m.UserID] = m
+	}
+	return recordToView(row, room.Code, nameByID)
+}
+
+func recordToView(row recordRow, code string, nameByID map[int64]platform.RoomMember) Record {
+	target := nameByID[row.targetUserID]
+	operator := nameByID[row.operatorUserID]
+	return Record{
+		ID:             row.id,
+		RoomCode:       code,
+		TargetUserID:   row.targetUserID,
+		TargetNickname: target.Nickname,
+		Delta:          row.delta,
+		OperatorUserID: row.operatorUserID,
+		OperatorName:   operator.Nickname,
+		Remark:         row.remark,
+		Revoked:        row.revoked,
+		CreatedAt:      row.createdAt,
+	}
+}
+
+func (s *Service) withTx(ctx context.Context, fn func(tx DBTX) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
