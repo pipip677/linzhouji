@@ -24,6 +24,7 @@
 | GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`（进房/重连对账），非成员 403 | ✅ |
 | POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomSnapshot`；房间满返回 `ROOM_FULL` | ✅ |
 | POST | `/rooms/{code}/leave` | 成员 | 退房；owner 退房触发关房，成功返回 204 | ✅ |
+| GET | `/rooms/{code}/qrcode` | 房间成员 | 房间小程序码（`image/jpeg` 二进制，非 JSON）；未配置微信凭证返回 `QR_UNAVAILABLE` 503 | ✅ |
 | PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` | 计划中 |
 | PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` | 计划中 |
 | DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） | 计划中 |
@@ -87,6 +88,7 @@
 | `BAD_REQUEST` | 400 | 请求体非法、必填字段缺失 |
 | `UNAUTHORIZED` | 401 | 缺/坏 token，WS 握手失败 |
 | `WX_LOGIN_FAILED` | 401 | code2session 失败（code 失效/凭证配置错误） |
+| `QR_UNAVAILABLE` | 503 | 未配置微信凭证，小程序码服务不可用 |
 | `FORBIDDEN` | 403 | 角色不足、admin 越权管 admin |
 | `NOT_FOUND` | 404 | 通用不存在（如未开启的 dev-login 端点） |
 | `ROOM_NOT_FOUND` | 404 | 房间号不存在或已关房 |

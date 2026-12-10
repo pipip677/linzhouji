@@ -26,6 +26,7 @@ var (
 	ErrRoomFull       = &Error{"ROOM_FULL", "房间人数已达上限"}
 	ErrRateLimited    = &Error{"RATE_LIMITED", "操作太快了，稍后再试"}
 	ErrWxLoginFailed  = &Error{"WX_LOGIN_FAILED", "微信登录失败"}
+	ErrQRUnavailable  = &Error{"QR_UNAVAILABLE", "小程序码服务未配置"}
 	ErrInternal       = &Error{"INTERNAL", http.StatusText(http.StatusInternalServerError)}
 )
 
@@ -41,6 +42,7 @@ var httpStatus = map[string]int{
 	"ROOM_FULL":          http.StatusUnprocessableEntity,
 	"RATE_LIMITED":       http.StatusTooManyRequests,
 	"WX_LOGIN_FAILED":    http.StatusUnauthorized,
+	"QR_UNAVAILABLE":     http.StatusServiceUnavailable,
 	"INTERNAL":           http.StatusInternalServerError,
 }
 

@@ -14,6 +14,7 @@ type Config struct {
 	JWTTTL        time.Duration
 	WxAppID       string
 	WxAppSecret   string
+	WxJoinPage    string
 	RoomMaxMember int
 	DevLogin      bool
 }
@@ -27,6 +28,7 @@ func Load() Config {
 		JWTTTL:        time.Duration(getenvInt("JIUJU_JWT_TTL_HOURS", 24*7)) * time.Hour,
 		WxAppID:       getenv("JIUJU_WX_APPID", ""),
 		WxAppSecret:   getenv("JIUJU_WX_APP_SECRET", ""),
+		WxJoinPage:    getenv("JIUJU_WX_JOIN_PAGE", "pages/room/join"),
 		RoomMaxMember: getenvInt("JIUJU_ROOM_MAX_MEMBER", 50),
 		DevLogin:      getenv("JIUJU_DEV_LOGIN", "") == "1",
 	}

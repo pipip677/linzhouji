@@ -17,6 +17,14 @@ type testEnv struct {
 	mux        *http.ServeMux
 	ownerToken string
 	userToken  string
+	svc        *Service
+}
+
+// httpStubQr HTTP 测试用的小程序码桩，固定返回 JPEG 魔数开头字节。
+type httpStubQr struct{}
+
+func (httpStubQr) GetUnlimited(context.Context, string, string) ([]byte, error) {
+	return []byte{0xFF, 0xD8, 0xFF, 0xE0}, nil
 }
 
 func newTestEnv(t *testing.T, maxMembers int) testEnv {
@@ -44,7 +52,7 @@ func newTestEnv(t *testing.T, maxMembers int) testEnv {
 		t.Fatal(err)
 	}
 
-	svc := NewService(NewStore(db), maxMembers)
+	svc := NewService(NewStore(db), maxMembers).WithWxacode(httpStubQr{}, "pages/room/join")
 	protected := http.NewServeMux()
 	NewServer(svc).RegisterRoutes(protected)
 
@@ -54,7 +62,7 @@ func newTestEnv(t *testing.T, maxMembers int) testEnv {
 	// 精确路径与子树同时挂载，否则 ServeMux 会把 /v1/rooms 307 到 /v1/rooms/。
 	mux.Handle("/v1/rooms", guarded)
 	mux.Handle("/v1/rooms/", guarded)
-	return testEnv{mux: mux, ownerToken: owner.Token, userToken: user.Token}
+	return testEnv{mux: mux, ownerToken: owner.Token, userToken: user.Token, svc: svc}
 }
 
 type stubWx struct{}
@@ -159,5 +167,49 @@ func TestHTTPInvalidSettings(t *testing.T) {
 	rec := do(t, env, http.MethodPost, "/v1/rooms", env.ownerToken, `{"settings":{"bottleSize":9999}}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("非法换算率应 400，实际 %d", rec.Code)
+	}
+}
+
+func TestHTTPRoomQRCode(t *testing.T) {
+	env := newTestEnv(t, 50)
+	rec := do(t, env, http.MethodPost, "/v1/rooms", env.ownerToken, "")
+	var snap Snapshot
+	_ = json.Unmarshal(rec.Body.Bytes(), &snap)
+	code := snap.Room.Code
+	// 成员进房后才能取码。
+	_ = do(t, env, http.MethodPost, "/v1/rooms/"+code+"/join", env.userToken, "")
+
+	// 未登录 401。
+	if rec := do(t, env, http.MethodGet, "/v1/rooms/"+code+"/qrcode", "", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("未登录取码应 401，实际 %d", rec.Code)
+	}
+	// 成员取码 200 且为 JPEG。
+	rec = do(t, env, http.MethodGet, "/v1/rooms/"+code+"/qrcode", env.userToken, "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("取码应 200 image/jpeg，实际 %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Body.Len() == 0 {
+		t.Fatal("小程序码内容为空")
+	}
+}
+
+func TestHTTPRoomQRCodeForbiddenToOutsider(t *testing.T) {
+	env := newTestEnv(t, 50)
+	rec := do(t, env, http.MethodPost, "/v1/rooms", env.ownerToken, "")
+	var snap Snapshot
+	_ = json.Unmarshal(rec.Body.Bytes(), &snap)
+
+	// 另建一个不在房间的用户 token。
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/dev-login", strings.NewReader(`{"nickname":"外人"}`))
+	loginRec := httptest.NewRecorder()
+	env.mux.ServeHTTP(loginRec, req)
+	var login struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(loginRec.Body.Bytes(), &login)
+
+	rec = do(t, env, http.MethodGet, "/v1/rooms/"+snap.Room.Code+"/qrcode", login.Token, "")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("外人取码应 403，实际 %d", rec.Code)
 	}
 }

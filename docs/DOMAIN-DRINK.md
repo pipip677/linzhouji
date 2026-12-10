@@ -99,6 +99,21 @@ units   = total % bottle_size        （零头个数）
 - 房间号在「未关房」空间内唯一；关房后号码可回收复用
 - 进房即自动成为 member，重复进房幂等（不产生重复成员记录）
 
+### 8.1 小程序码扫码进房链路
+
+1. 房主/成员请求 `GET /v1/rooms/{code}/qrcode`，服务端调微信
+   `getwxacodeunlimit` 生成小程序码，`scene` 固定为 `room=<房号>`（≤32 字符），
+   `page` 指向小程序进房页 `pages/room/join`；图片按房号缓存，房间成员可取
+2. 他人微信扫码 → 小程序冷启动/热启动进入进房页，`onLoad(query)` 拿到
+   `query.scene`，经 `ParseScanScene` 解析出房号（纯函数，前后端规则一致）
+3. 进房页用当前登录 token 调 `POST /v1/rooms/{code}/join`，幂等进房后跳房间详情
+4. 未登录时先走 `wx-login` 再 join；房号非法/房间已关 → join 返回对应错误码，
+   进房页提示并回退到手输房号
+5. H5 端无原生扫码能力，进房页只提供手输房号；后续接微信 JSSDK 扫码时不改协议
+
+> 小程序码依赖微信 AppID/Secret；测试环境未配置时 qrcode 接口返回
+> `QR_UNAVAILABLE`(503)，手输房号链路不受影响。
+
 ## 9. 边界与不做（v1）
 
 - 不做支付、不做真实酒水库存，「瓶」只是换算单位

@@ -59,8 +59,15 @@ func main() {
 	protectedMux.HandleFunc("GET /v1/me", func(w http.ResponseWriter, req *http.Request) {
 		writeJSON(w, http.StatusOK, auth.MustCurrentUser(req.Context()))
 	})
-	// platform 房间生命周期路由。
+	// platform 房间生命周期路由；微信凭证齐全时启用小程序码生成。
 	roomSvc := platform.NewService(platform.NewStore(db), cfg.RoomMaxMember)
+	if cfg.WxAppID != "" && cfg.WxAppSecret != "" {
+		tokenProvider := platform.NewHTTPTokenProvider(cfg.WxAppID, cfg.WxAppSecret)
+		qrClient := platform.NewHTTPWxacodeClient(tokenProvider, cfg.WxJoinPage)
+		roomSvc.WithWxacode(qrClient, cfg.WxJoinPage)
+	} else {
+		log.Print("未配置微信 AppID/Secret，房间小程序码接口将返回 503")
+	}
 	platform.NewServer(roomSvc).RegisterRoutes(protectedMux)
 	for _, mod := range mods {
 		mod.RegisterRoutes(protectedMux)

@@ -71,6 +71,20 @@ message Room {
 
 message JoinRoomRequest {}
 
+// 小程序码请求：服务端调微信 getwxacodeunlimit 生成，
+// scene 固定携带 room=<6位房号>，page 指向小程序进房页。
+// 响应不是 JSON：成功为 image/jpeg 二进制，失败为统一错误信封。
+message RoomQRCodeRequest {
+  string room_code = 1;
+  // 可选：自定义版本/校验，v1 仅房间成员可请求自己所在房间的码。
+}
+
+// 扫码进房的 scene 解析结构（小程序 onLoad 拿到的 scene 字符串解码后）：
+// scene 形如 "room=ABC234"，仅一个字段，保持短以适配 32 字符上限。
+message ScanScene {
+  string room_code = 1;
+}
+
 message RoomMember {
   int64 user_id = 1;
   string nickname = 2;
