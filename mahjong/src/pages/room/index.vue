@@ -32,7 +32,19 @@
       <view v-else class="w-wait">等待房主开局…</view>
     </view>
 
-    <!-- 分数面板：卡片背景为头像，仅显示名字；分数只在自己卡片上显示 -->
+    <!-- 我的分数：只在自己界面可见，放在玩家卡片上方 -->
+    <view v-if="room.status !== 'waiting'" class="score-bar mj-card">
+      <view class="score-left">
+        <text class="score-label">我的分数</text>
+        <text class="score-sub">起始 {{ startScore }} 分</text>
+      </view>
+      <view class="score-right">
+        <text class="score-val">{{ myScore }}</text>
+        <text class="score-net" :class="netTone">{{ netText }}</text>
+      </view>
+    </view>
+
+    <!-- 分数面板：卡片背景为头像，只显示名字；自己的卡片可点击改昵称 -->
     <view v-if="room.status !== 'waiting'" class="grid" :class="'n' + gridCols">
       <view
         v-for="p in seatedPlayers"
@@ -48,8 +60,10 @@
             class="ops"
             @click.stop="playerOps(p)"
           >···</view>
-          <text class="pname">{{ p.nickname }}</text>
-          <text v-if="p.playerId === me.playerId" class="my-score">{{ p.score }}</text>
+          <view class="pname-row">
+            <text class="pname">{{ p.nickname }}</text>
+            <text v-if="p.playerId === me.playerId" class="pname-edit">✎</text>
+          </view>
         </view>
       </view>
     </view>
@@ -94,6 +108,8 @@
       <view class="foot-links">
         <text v-if="isHost" class="fl" @click="hostPanel">房主操作</text>
         <text v-if="isHost" class="fl sep">|</text>
+        <text class="fl" @click="editMyName">改昵称</text>
+        <text class="fl sep">|</text>
         <text class="fl" @click="leaveConfirm">{{ isHost ? '结束房间' : '退出房间' }}</text>
       </view>
     </view>
@@ -179,6 +195,21 @@ export default {
     },
     startScore() {
       return this.room ? this.room.startScore : DEFAULT_START
+    },
+    myScore() {
+      if (!this.room) return this.startScore
+      const p = this.room.players[this.me.playerId]
+      return p ? p.score : this.startScore
+    },
+    net() {
+      return this.myScore - this.startScore
+    },
+    netText() {
+      const n = this.net
+      return n === 0 ? '净 0' : n > 0 ? `净 +${n}` : `净 ${n}`
+    },
+    netTone() {
+      return this.net > 0 ? 'up' : this.net < 0 ? 'down' : 'flat'
     },
   },
   onLoad() {
@@ -299,8 +330,8 @@ export default {
       return ''
     },
     openGive(toId) {
+      if (toId === this.me.playerId) return this.editMyName() // 点自己的卡 = 改昵称
       if (this.room.status !== 'playing') return
-      if (toId === this.me.playerId) return // 点自己不出给分弹层
       this.sheet = { show: true, toId }
     },
     async doGive({ toId, amount, type }) {
@@ -382,6 +413,35 @@ export default {
           const pick = ['改名', '踢出房间', '取消'][res.tapIndex]
           if (pick === '改名') this.renamePrompt(p)
           else if (pick === '踢出房间') this.kickConfirm(p)
+        },
+      })
+    },
+    // 每位玩家都能改自己的昵称（房主还能通过卡片上的「···」改别人）
+    editMyName() {
+      uni.showModal({
+        title: '修改我的昵称',
+        editable: true,
+        placeholderText: this.me.nickname,
+        confirmText: '保存',
+        success: async res => {
+          if (!res.confirm) return
+          const name = String(res.content || '').trim()
+          if (!name) return uni.showToast({ title: '昵称不能为空', icon: 'none' })
+          if (name.length > 8) return uni.showToast({ title: '昵称最多 8 个字', icon: 'none' })
+          try {
+            const room = await api.renamePlayer({
+              roomId: this.roomId,
+              operatorId: this.me.playerId,
+              playerId: this.me.playerId,
+              nickname: name,
+            })
+            store.room = room
+            const saved = api.setNickname(name) // 同步身份，下次开房/进房沿用新昵称
+            store.me.nickname = saved.nickname
+            uni.showToast({ title: '昵称已更新', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: e.message || '改名失败', icon: 'none' })
+          }
         },
       })
     },
@@ -604,6 +664,66 @@ export default {
   color: #9aa7a0;
 }
 
+/* 我的分数：只在自己界面可见，位于卡片上方 */
+.score-bar {
+  margin-top: 26rpx;
+  padding: 22rpx 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.score-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.score-label {
+  font-size: 26rpx;
+  color: #6b7a72;
+}
+
+.score-sub {
+  font-size: 22rpx;
+  color: #9aa7a0;
+}
+
+.score-right {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+}
+
+.score-val {
+  font-size: 64rpx;
+  font-weight: 900;
+  color: #1f7a49;
+  line-height: 1;
+}
+
+.score-net {
+  font-size: 24rpx;
+  font-weight: 700;
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+}
+
+.score-net.up {
+  color: #1f7a49;
+  background: #e9f5ee;
+}
+
+.score-net.down {
+  color: #c0392b;
+  background: #fdeceb;
+}
+
+.score-net.flat {
+  color: #6b7a72;
+  background: #eef3f0;
+}
+
 /* 分数面板 */
 .grid {
   display: flex;
@@ -665,6 +785,7 @@ export default {
   color: #ffffff;
   font-size: 28rpx;
   font-weight: 700;
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
@@ -672,13 +793,17 @@ export default {
   text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.6);
 }
 
-/* 只有自己的卡片显示分数 */
-.my-score {
+.pname-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  max-width: 100%;
+}
+
+.pname-edit {
+  font-size: 22rpx;
   color: #ffe9a8;
-  font-size: 44rpx;
-  font-weight: 900;
-  margin-top: 4rpx;
-  text-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.6);
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.6);
 }
 
 .ops {

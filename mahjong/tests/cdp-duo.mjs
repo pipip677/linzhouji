@@ -92,6 +92,19 @@ async function setInput(pg, selector, value) {
   return ok
 }
 
+// 弹窗里的 textarea（uni.showModal 的 editable 模式在 H5 渲染为 uni-modal__textarea）
+async function setTextarea(pg, selector, value) {
+  const ok = await pg.evalJs(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)})
+    if (!el) return 'no-textarea'
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
+    setter.call(el, ${JSON.stringify(value)})
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    return 'ok:' + el.value
+  })()`)
+  return ok
+}
+
 try {
   // 连接初始页（标签页 A），并给它开一个兄弟标签页 B
   await sleep(1500)
@@ -145,20 +158,35 @@ try {
   await A.evalJs(`document.querySelector('.confirm').click(); true`)
   await A.waitFor(`!document.querySelector('.sheet')`, 8000, 'A 弹层关闭')
   await sleep(800)
-  const aScores = await A.evalJs(`[...document.querySelectorAll('.pcard .my-score')].map(e => e.innerText).join(',')`)
-  console.log('[duo] A 分数 =', aScores)
-  check(aScores.split(',')[0] === '90', 'A 转出后自己的分数 90（仅自己可见）')
+  const aScore = await A.evalJs(`(document.querySelector('.score-bar .score-val') || {}).innerText || ''`)
+  console.log('[duo] A 分数 =', aScore)
+  check(aScore === '90', 'A 转出后，卡片上方显示自己的分数 90')
+  const aCards = await A.evalJs(`[...document.querySelectorAll('.pcard')].map(e => e.innerText).join(' ')`)
+  check(!aCards.includes('90'), '玩家卡片上不再显示分数')
 
   // ---------- B：收龙 → 特效 + 分数（B 视角自己永远在第一位） ----------
   await B.waitFor(`document.body.innerText.includes('龍')`, 15000, 'B 收到龙特效')
   await sleep(500)
-  const bScores = await B.evalJs(`[...document.querySelectorAll('.pcard .my-score')].map(e => e.innerText).join(',')`)
-  console.log('[duo] B 视角自己的分数 =', bScores)
-  check(bScores.split(',')[0] === '110', 'B 眼中自己在第一位且收到后 110 分')
+  const bScore = await B.evalJs(`(document.querySelector('.score-bar .score-val') || {}).innerText || ''`)
+  console.log('[duo] B 视角自己的分数 =', bScore)
+  check(bScore === '110', 'B 眼中自己在第一位，收到后 110 分')
 
   // 别人的分数不显示（B 页面上不应出现 A 的 90 分）
   const bBody = await B.evalJs('document.body.innerText')
   check(!bBody.includes('90'), 'B 的界面看不到 A 的分数')
+
+  // ---------- B：自己改昵称（不是房主也能改） ----------
+  await B.evalJs(`document.querySelectorAll('.pcard')[0].click(); true`) // B 视角第一张是自己
+  await B.waitFor(`(() => { const el = document.querySelector('.uni-modal__textarea'); return !!el && el.offsetParent !== null })()`, 8000, 'B 打开改名弹窗')
+  await setTextarea(B, '.uni-modal__textarea', '阿北北')
+  await B.evalJs(`document.querySelector('.uni-modal__btn_primary').click(); true`)
+  await B.waitFor(`(() => { const el = document.querySelector('.uni-modal__textarea'); return !el || el.offsetParent === null })()`, 8000, '改名弹窗关闭')
+  await B.waitFor(`document.body.innerText.includes('阿北北')`, 8000, 'B 端昵称已更新')
+  const bName = await B.evalJs(`document.querySelector('.pcard.me .pname').innerText`)
+  check(bName === '阿北北', 'B（成员）可以改自己的昵称')
+  await A.waitFor(`document.body.innerText.includes('阿北北')`, 12000, 'A 端同步新昵称')
+  const aNames = await A.evalJs(`[...document.querySelectorAll('.pcard .pname')].map(e => e.innerText).join(',')`)
+  check(aNames.includes('阿北北'), 'A 端同步到 B 的新昵称')
 
   // ---------- A：结算 ----------
   await A.evalJs(`document.querySelector('.settle-btn').click(); true`)
