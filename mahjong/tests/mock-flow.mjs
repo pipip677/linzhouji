@@ -108,11 +108,36 @@ eq(room.players.u_b.nickname, '南风', '房主可以把成员昵称改回来')
 room = await api.renamePlayer({ roomId, operatorId: 'u_b', playerId: 'u_b', nickname: '   ' })
 eq(room.players.u_b.nickname, '南风', '空昵称不覆盖原昵称')
 
-// ---------- 8. 结算 ----------
-room = (await api.settleRoom({ roomId, hostId: 'u_a' })).room
-const s = room.settlement
+// ---------- 8. 结算：房主发起 + 任意一名玩家确认 ----------
+threw = false
+try { await api.requestSettle({ roomId, hostId: 'u_b' }) } catch (e) { threw = true }
+assert(threw, '非房主不能发起结算')
+
+room = await api.requestSettle({ roomId, hostId: 'u_a' })
+assert(!!room.pendingSettlement, '发起后进入待确认状态')
+eq(room.pendingSettlement.preview.pairs.length, 1, '待确认预览含 1 笔转账')
+
+threw = false
+try { await api.givePoints({ roomId, fromId: 'u_a', toId: 'u_b', amount: 5 }) } catch (e) { threw = true }
+assert(threw, '待确认期间不能记分')
+threw = false
+try { await api.kickPlayer({ roomId, hostId: 'u_a', targetId: 'u_c' }) } catch (e) { threw = true }
+assert(threw, '待确认期间不能踢人')
+threw = false
+try { await api.confirmSettle({ roomId, playerId: 'u_a' }) } catch (e) { threw = true }
+assert(threw, '房主不能替玩家确认')
+
+room = await api.cancelSettle({ roomId, playerId: 'u_b' })
+eq(room.pendingSettlement, null, '玩家点「稍后」撤回请求，回到记账')
+room = await api.requestSettle({ roomId, hostId: 'u_a' })
+room = await api.cancelSettle({ roomId, playerId: 'u_a' })
+eq(room.pendingSettlement, null, '房主可撤回结算')
+room = await api.requestSettle({ roomId, hostId: 'u_a' })
+const confirmed = await api.confirmSettle({ roomId, playerId: 'u_b' })
+room = confirmed.room
+const s = confirmed.settlement
+eq(room.status, 'settled', '玩家确认后结算生效')
 eq(s.netSum, 0, '零和校验通过')
-eq(room.status, 'settled', '结算后 settled')
 eq(s.startScore, 100, '结算记录起始分 100')
 let pos = 0
 let neg = 0
@@ -153,7 +178,8 @@ await api.givePoints({ roomId: r5.roomId, fromId: 'u_b', toId: 'u_a', amount: 33
 await api.givePoints({ roomId: r5.roomId, fromId: 'u_c', toId: 'u_a', amount: 28 })
 await api.givePoints({ roomId: r5.roomId, fromId: 'u_d', toId: 'u_b', amount: 41 })
 await api.givePoints({ roomId: r5.roomId, fromId: 'u_e', toId: 'u_d', amount: 12 })
-const s5 = (await api.settleRoom({ roomId: r5.roomId, hostId: 'u_a' })).room.settlement
+await api.requestSettle({ roomId: r5.roomId, hostId: 'u_a' })
+const s5 = (await api.confirmSettle({ roomId: r5.roomId, playerId: 'u_e' })).settlement
 eq(s5.netSum, 0, '5 人局零和')
 let p5points = 0
 s5.pairs.forEach(p => {

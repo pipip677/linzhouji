@@ -85,8 +85,23 @@ eq(room.players.u_b.nickname, '南风', '房主可改他人昵称')
 room = (await call('rename', { roomId, operatorId: 'u_b', playerId: 'u_b', nickname: '   ' })).data
 eq(room.players.u_b.nickname, '南风', '空昵称不覆盖原昵称')
 
-// ---------- 结算 ----------
-const settled = (await call('settle', { roomId, hostId: 'u_a' })).data
+// ---------- 结算：房主发起 + 任意一名玩家确认 ----------
+r = await call('requestSettle', { roomId, hostId: 'u_b' })
+eq(r.code, -1, '非房主不能发起结算')
+const requested = (await call('requestSettle', { roomId, hostId: 'u_a' })).data
+assert(!!requested.pendingSettlement, '发起后进入待确认')
+eq(requested.pendingSettlement.preview.pairs.length, 1, '预览含 1 笔转账')
+r = await call('give', { roomId, fromId: 'u_a', toId: 'u_b', amount: 5 })
+eq(r.code, -1, '待确认期间不能记分')
+r = await call('confirmSettle', { roomId, playerId: 'u_a' })
+eq(r.code, -1, '房主不能替玩家确认')
+const deferred = (await call('cancelSettle', { roomId, playerId: 'u_b' })).data
+eq(deferred.pendingSettlement, null, '玩家「稍后」撤回请求')
+await call('requestSettle', { roomId, hostId: 'u_a' })
+const cancelled = (await call('cancelSettle', { roomId, playerId: 'u_a' })).data
+eq(cancelled.pendingSettlement, null, '房主可撤回结算')
+await call('requestSettle', { roomId, hostId: 'u_a' })
+const settled = (await call('confirmSettle', { roomId, playerId: 'u_b' })).data
 const s = settled.settlement
 eq(s.netSum, 0, '零和校验')
 eq(settled.room.status, 'settled', '状态 settled')
@@ -115,7 +130,8 @@ await call('give', { roomId: r5.roomId, fromId: 'u_b', toId: 'u_a', amount: 33 }
 await call('give', { roomId: r5.roomId, fromId: 'u_c', toId: 'u_a', amount: 28 })
 await call('give', { roomId: r5.roomId, fromId: 'u_d', toId: 'u_b', amount: 41 })
 await call('give', { roomId: r5.roomId, fromId: 'u_e', toId: 'u_d', amount: 12 })
-const s5 = (await call('settle', { roomId: r5.roomId, hostId: 'u_a' })).data.settlement
+await call('requestSettle', { roomId: r5.roomId, hostId: 'u_a' })
+const s5 = (await call('confirmSettle', { roomId: r5.roomId, playerId: 'u_d' })).data.settlement
 eq(s5.netSum, 0, '5 人局零和')
 const a5 = s5.list.find(x => x.nickname === '东东')
 eq(a5.net, 61, '东东净 +61')

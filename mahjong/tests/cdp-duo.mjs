@@ -188,7 +188,39 @@ try {
   const aNames = await A.evalJs(`[...document.querySelectorAll('.pcard .pname')].map(e => e.innerText).join(',')`)
   check(aNames.includes('阿北北'), 'A 端同步到 B 的新昵称')
 
-  // ---------- A：结算 ----------
+  // ---------- A：发起结算（需 B 确认） ----------
+  await A.evalJs(`document.querySelector('.settle-btn').click(); true`)
+  await A.waitFor(`(() => { const el = document.querySelector('.uni-modal__btn_primary'); return !!el && el.offsetParent !== null })()`, 8000, 'A 发起结算弹窗')
+  await A.evalJs(`(() => { const btns = [...document.querySelectorAll('.uni-modal__btn_primary')].filter(el => el.offsetParent !== null); btns[btns.length - 1].click(); return true })()`)
+  await A.waitFor(`!!document.querySelector('.pending-bar')`, 12000, 'A 看到待确认横幅')
+  check(await A.evalJs(`document.body.innerText.includes('结算待确认')`), '房主发起后进入「结算待确认」')
+
+  // ---------- B：先点「稍后」→ 撤回请求，回到记账 ----------
+  await B.waitFor(`!!document.querySelector('.later-btn')`, 12000, 'B 看到稍后/确认按钮')
+  const bDetail = await B.evalJs(`document.querySelector('.pb-detail').innerText`)
+  check(bDetail.includes('10 分'), '待确认横幅显示转账明细 10 分')
+  const bOrder = await B.evalJs(`document.querySelector('.settle-actions').innerText.replace(/\\s+/g, ' ').trim()`)
+  check(bOrder.indexOf('稍后') === 0 && bOrder.includes('确认结算'), '稍后按钮在确认结算左边')
+  await B.evalJs(`document.querySelector('.later-btn').click(); true`)
+  await B.waitFor(`!document.querySelector('.pending-bar')`, 12000, 'B 稍后后回到记账')
+  check(await B.evalJs(`!document.querySelector('.pending-bar')`), '点「稍后」撤回结算，直接回到记账页面')
+
+  // ---------- A：重新发起结算 ----------
+  await A.waitFor(`!document.querySelector('.pending-bar')`, 12000, 'A 端请求已被稍后撤回')
+  await A.waitFor(`document.querySelector('.settle-btn').innerText.indexOf('发起结算') >= 0`, 8000, 'A 按钮恢复「发起结算」')
+  await A.evalJs(`document.querySelector('.settle-btn').click(); true`)
+  await A.waitFor(`(() => { const el = document.querySelector('.uni-modal__btn_primary'); return !!el && el.offsetParent !== null })()`, 8000, 'A 再次发起结算弹窗')
+  await A.evalJs(`(() => { const btns = [...document.querySelectorAll('.uni-modal__btn_primary')].filter(el => el.offsetParent !== null); btns[btns.length - 1].click(); return true })()`)
+  await A.waitFor(`!!document.querySelector('.pending-bar')`, 12000, 'A 重新发起待确认')
+
+  // ---------- B：确认结算 → 进结算页（直接生效，无二次弹窗） ----------
+  await B.waitFor(`!!document.querySelector('.confirm-btn')`, 12000, 'B 再次看到确认按钮')
+  await B.evalJs(`document.querySelector('.confirm-btn').click(); true`)
+  await B.waitFor(`!!document.querySelector('.settle')`, 15000, 'B 确认后进入结算页')
+  check(await B.evalJs(`document.body.innerText.includes('本局结算')`), '确认结算直接生效，无需二次弹窗')
+
+  // ---------- A：看到已结算 → 查看结算页 ----------
+  await A.waitFor(`!!document.querySelector('.settled-bar')`, 15000, 'A 看到已结算横幅')
   await A.evalJs(`document.querySelector('.settle-btn').click(); true`)
   await A.waitFor(`!!document.querySelector('.settle')`, 15000, 'A 进入结算页')
   const settleBody = await A.evalJs('document.body.innerText')

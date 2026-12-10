@@ -122,8 +122,16 @@ export async function kickPlayer({ roomId, hostId, targetId }) {
   return call('kick', { roomId, hostId, targetId })
 }
 
-export async function settleRoom({ roomId, hostId }) {
-  return call('settle', { roomId, hostId })
+export async function requestSettle({ roomId, hostId }) {
+  return call('requestSettle', { roomId, hostId })
+}
+
+export async function confirmSettle({ roomId, playerId }) {
+  return call('confirmSettle', { roomId, playerId })
+}
+
+export async function cancelSettle({ roomId, playerId }) {
+  return call('cancelSettle', { roomId, playerId })
 }
 
 export async function restartRoom({ roomId, hostId }) {
