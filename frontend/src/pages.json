@@ -1,0 +1,35 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "麟州集"
+      }
+    },
+    {
+      "path": "pages/room/join",
+      "style": {
+        "navigationBarTitleText": "进入酒局"
+      }
+    },
+    {
+      "path": "pages/room/detail",
+      "style": {
+        "navigationBarTitleText": "酒局详情"
+      }
+    },
+    {
+      "path": "pages/mine/index",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "麟州集",
+    "navigationBarBackgroundColor": "#8B2E1F",
+    "backgroundColor": "#F7F3EC",
+    "backgroundTextStyle": "dark"
+  }
+}
