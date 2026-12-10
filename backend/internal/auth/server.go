@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/pipip677/shenmu-jiuju/internal/apperr"
+	"github.com/pipip677/linzhouji/internal/apperr"
 )
 
 // Server auth 模块 HTTP 层：只做请求解析、调 service、统一响应，
@@ -24,7 +24,7 @@ type ctxKey string
 
 const currentUserKey ctxKey = "auth.current_user"
 
-// RegisterRoutes 在统一入口（cmd/jiuju/main.go）调用，本包不自建 mux/端口。
+// RegisterRoutes 在统一入口（cmd/linzhouji/main.go）调用，本包不自建 mux/端口。
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/wx-login", s.handleWxLogin())
 	mux.Handle("POST /v1/auth/dev-login", s.handleDevLogin())

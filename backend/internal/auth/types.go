@@ -2,7 +2,7 @@ package auth
 
 import "strconv"
 
-// User 对应 users 表，JSON 字段与 proto/jiuju/v1/platform.proto 的 User 同名。
+// User 对应 users 表，JSON 字段与 proto/linzhouji/v1/platform.proto 的 User 同名。
 type User struct {
 	ID        int64  `json:"id"`
 	OpenID    string `json:"-"` // 内部字段不下发客户端

@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	_ "embed"
 
-	"github.com/pipip677/shenmu-jiuju/internal/modules"
-	"github.com/pipip677/shenmu-jiuju/internal/platform"
+	"github.com/pipip677/linzhouji/internal/modules"
+	"github.com/pipip677/linzhouji/internal/platform"
 )
 
 //go:embed schema.sql

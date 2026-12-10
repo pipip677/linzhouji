@@ -8,13 +8,13 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build \
-    -ldflags="-s -w" -o /out/jiuju ./cmd/jiuju
+    -ldflags="-s -w" -o /out/linzhouji ./cmd/linzhouji
 
 FROM scratch
 # 健康检查与 TLS 根证书（微信 API 是 HTTPS）
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build /out/jiuju /usr/local/bin/jiuju
+COPY --from=build /out/linzhouji /usr/local/bin/linzhouji
 # 数据卷，compose 挂宿主目录
 VOLUME ["/data"]
 EXPOSE 8090
-ENTRYPOINT ["/usr/local/bin/jiuju"]
+ENTRYPOINT ["/usr/local/bin/linzhouji"]

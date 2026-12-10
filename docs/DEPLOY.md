@@ -10,12 +10,12 @@ custom-audio 同一套打法。
    │ HTTPS / WSS
    ▼
 ai-mingli-nginx-1（80/443，TLS 终结）
-   │ /jiuju/api/ → http://shenmu-jiuju-api:8090/
-   │ /jiuju/ws   → 同上游，带 Upgrade 头
-   │ /jiuju/     → H5 静态容器（前端上线时）
+   │ /linzhouji/api/ → http://linzhouji-api:8090/
+   │ /linzhouji/ws   → 同上游，带 Upgrade 头
+   │ /linzhouji/     → H5 静态容器（前端上线时）
    ▼
-shenmu-jiuju-api（Go 单二进制 + SQLite，mingli-net 内网，不暴露宿主端口）
-   卷：~/shenmu-jiuju/data/app.db
+linzhouji-api（Go 单二进制 + SQLite，mingli-net 内网，不暴露宿主端口）
+   卷：~/linzhouji/data/app.db
 ```
 
 ## 2. 服务器首次部署
@@ -23,17 +23,17 @@ shenmu-jiuju-api（Go 单二进制 + SQLite，mingli-net 内网，不暴露宿�
 ```bash
 # 1. 拉代码（GitHub 仓库建好后）
 ssh sunan
-git clone <repo> ~/shenmu-jiuju/src
-cd ~/shenmu-jiuju/src/backend
+git clone <repo> ~/linzhouji/src
+cd ~/linzhouji/src/backend
 cp .env.example ../.env
-vim ../.env        # 填 JIUJU_JWT_SECRET（openssl rand -hex 32）、微信 AppID/Secret
+vim ../.env        # 填 LINZHOUJI_JWT_SECRET（openssl rand -hex 32）、微信 AppID/Secret
 
-mkdir -p ~/shenmu-jiuju/data
+mkdir -p ~/linzhouji/data
 
-# 2. 构建启动（compose 文件里的卷路径与 ~/shenmu-jiuju/data 对齐）
+# 2. 构建启动（compose 文件里的卷路径与 ~/linzhouji/data 对齐）
 docker compose -f deploy/docker-compose.yml up -d --build
 
-# 3. 入口 nginx 加 location 片段（见 deploy/nginx-jiuju.conf.snippet），
+# 3. 入口 nginx 加 location 片段（见 deploy/nginx-linzhouji.conf.snippet），
 #    只读挂载的配置用 root 临时容器改写（与 orbit/custom-audio 同方法），
 #    nginx -t && nginx -s reload
 ```
@@ -41,9 +41,9 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ## 3. 验证
 
 ```bash
-curl https://mingli.bond/jiuju/api/v1/modules   # 期望返回 drink 模块 JSON
-curl https://mingli.bond/jiuju/api/healthz      # ok
-# WS：wscat -c "wss://mingli.bond/jiuju/ws?token=<JWT>"
+curl https://mingli.bond/linzhouji/api/v1/modules   # 期望返回 drink 模块 JSON
+curl https://mingli.bond/linzhouji/api/healthz      # ok
+# WS：wscat -c "wss://mingli.bond/linzhouji/ws?token=<JWT>"
 ```
 
 ## 4. 日常发布
@@ -69,5 +69,5 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 ## 7. 正式上线切换点（测试期不做）
 
-独立域名（如 jiuju.example.com）+ 独立证书；H5 与 API 拆分静态容器；
+独立域名（如 linzhouji.example.com）+ 独立证书；H5 与 API 拆分静态容器；
 SQLite → PostgreSQL（只改各模块 store 层，领域逻辑不动）。

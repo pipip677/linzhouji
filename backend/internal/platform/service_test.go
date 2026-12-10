@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/pipip677/shenmu-jiuju/internal/auth"
-	"github.com/pipip677/shenmu-jiuju/internal/storage"
+	"github.com/pipip677/linzhouji/internal/auth"
+	"github.com/pipip677/linzhouji/internal/storage"
 )
 
 func setup(t *testing.T, maxMembers int) (*Service, *auth.Store, int64, int64) {

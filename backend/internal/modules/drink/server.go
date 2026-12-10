@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/pipip677/shenmu-jiuju/internal/apperr"
-	"github.com/pipip677/shenmu-jiuju/internal/auth"
-	"github.com/pipip677/shenmu-jiuju/internal/modules"
-	"github.com/pipip677/shenmu-jiuju/internal/platform"
+	"github.com/pipip677/linzhouji/internal/apperr"
+	"github.com/pipip677/linzhouji/internal/auth"
+	"github.com/pipip677/linzhouji/internal/modules"
+	"github.com/pipip677/linzhouji/internal/platform"
 )
 
 // Server drink 模块 HTTP 层：路由、请求解析、统一错误响应，不写业务规则与 SQL。

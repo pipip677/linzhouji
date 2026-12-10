@@ -1,9 +1,9 @@
-# 麟州集 · shenmu-jiuju
+# 麟州集 · linzhouji
 
 > **麟州集**——神木人的聚会工具箱（麟州为神木古称，「集」取集市/集合之意，
 > 是模块化平台而非单一酒局应用）。品牌命名规则见 [docs/BRANDING.md](docs/BRANDING.md)。
 >
-> 仓库：<https://github.com/pipip677/shenmu-jiuju>（公开，main 已启用分支保护，
+> 仓库：<https://github.com/pipip677/linzhouji>（公开，main 已启用分支保护，
 > 开发流程见 [docs/WORKFLOW.md](docs/WORKFLOW.md)）
 
 面向陕西榆林神木本地聚会场景的微信小程序，模块化平台设计，首个模块是
@@ -12,7 +12,7 @@
 后续饭局、牌局、AA、活动等模块在同一平台扩展，品牌不绑定单一玩法。
 
 > 状态：后端平台层与喝酒记分模块已落地，WS 推送与 uni-app 前端按小步增量推进。
-> 注：`shenmu-jiuju`/`jiuju` 为技术标识，面向用户统一称「麟州集」。
+> 注：`linzhouji`/`linzhouji` 为技术标识，面向用户统一称「麟州集」。
 
 ## 技术选型
 
@@ -28,8 +28,8 @@
 ## 目录
 
 ```
-shenmu-jiuju/
-├── proto/jiuju/v1/          # 协议契约（平台层/喝酒模块/WS 事件），唯一事实源
+linzhouji/
+├── proto/linzhouji/v1/          # 协议契约（平台层/喝酒模块/WS 事件），唯一事实源
 ├── docs/
 │   ├── DOMAIN-DRINK.md      # 神木喝酒记分领域规则（业务唯一来源）
 │   ├── ARCHITECTURE.md      # 架构、模块预留机制、实时同步设计
@@ -39,7 +39,7 @@ shenmu-jiuju/
 ├── CLAUDE.md                # AI 协作常驻指令（WORKFLOW 的精简强制版）
 └── .github/                 # CI、PR 与 Issue 模板、分支保护清单见 WORKFLOW
 ├── backend/
-│   ├── cmd/jiuju/           # 唯一 main 包与路由总注册入口，不含业务
+│   ├── cmd/linzhouji/           # 唯一 main 包与路由总注册入口，不含业务
 │   ├── internal/
 │   │   ├── platform/        # 房间号等平台基础能力
 │   │   ├── modules/         # 模块接口 + drink 喝酒记分（首个模块）
@@ -65,7 +65,7 @@ shenmu-jiuju/
 
 ```bash
 cd backend
-cp .env.example .env        # 填 JIUJU_JWT_SECRET
+cp .env.example .env        # 填 LINZHOUJI_JWT_SECRET
 make check                  # vet + 单测（CI 同款）
 make run                    # 先建分支再动手，流程见 docs/WORKFLOW.md
 curl localhost:8090/healthz

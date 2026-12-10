@@ -12,18 +12,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pipip677/shenmu-jiuju/internal/auth"
-	"github.com/pipip677/shenmu-jiuju/internal/config"
-	"github.com/pipip677/shenmu-jiuju/internal/modules"
-	"github.com/pipip677/shenmu-jiuju/internal/modules/drink"
-	"github.com/pipip677/shenmu-jiuju/internal/platform"
-	"github.com/pipip677/shenmu-jiuju/internal/storage"
+	"github.com/pipip677/linzhouji/internal/auth"
+	"github.com/pipip677/linzhouji/internal/config"
+	"github.com/pipip677/linzhouji/internal/modules"
+	"github.com/pipip677/linzhouji/internal/modules/drink"
+	"github.com/pipip677/linzhouji/internal/platform"
+	"github.com/pipip677/linzhouji/internal/storage"
 )
 
 func main() {
 	cfg := config.Load()
 	if cfg.JWTSecret == "" {
-		log.Fatal("缺少 JIUJU_JWT_SECRET 环境变量（见 .env.example）")
+		log.Fatal("缺少 LINZHOUJI_JWT_SECRET 环境变量（见 .env.example）")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

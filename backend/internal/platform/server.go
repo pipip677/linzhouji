@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/pipip677/shenmu-jiuju/internal/apperr"
-	"github.com/pipip677/shenmu-jiuju/internal/auth"
+	"github.com/pipip677/linzhouji/internal/apperr"
+	"github.com/pipip677/linzhouji/internal/auth"
 )
 
 // Server platform 房间生命周期 HTTP 层。

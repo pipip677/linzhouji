@@ -7,7 +7,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/pipip677/shenmu-jiuju/internal/platform"
+	"github.com/pipip677/linzhouji/internal/platform"
 )
 
 // Service drink 用例层。

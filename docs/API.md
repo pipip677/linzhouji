@@ -1,17 +1,17 @@
 # HTTP / WS 接口契约（v1）
 
-- Base URL（测试期）：`https://mingli.bond/jiuju/api/v1`
+- Base URL（测试期）：`https://mingli.bond/linzhouji/api/v1`
 - 认证：除 `wx-login` 外全部带 `Authorization: Bearer <JWT>`
 - 编码：JSON，时间一律 Unix 秒（int64），错误信封统一
   `{"error":{"code":"FORBIDDEN","message":"仅房主可操作"}}`
-- 协议消息结构以 `proto/jiuju/v1/*.proto` 为唯一契约源，本文定义路由映射
+- 协议消息结构以 `proto/linzhouji/v1/*.proto` 为唯一契约源，本文定义路由映射
 
 ## 1. 认证与模块
 
 | 方法 | 路径 | 说明 | 请求体 | 响应 |
 | --- | --- | --- | --- | --- |
 | POST | `/auth/wx-login` | code 换 token | `WxLoginRequest` | `WxLoginResponse` |
-| POST | `/auth/dev-login` | 开发期临时账号，仅 `JIUJU_DEV_LOGIN=1` 时存在，否则 404 | `{nickname}` | `WxLoginResponse` |
+| POST | `/auth/dev-login` | 开发期临时账号，仅 `LINZHOUJI_DEV_LOGIN=1` 时存在，否则 404 | `{nickname}` | `WxLoginResponse` |
 | GET | `/me` | 当前登录用户（需认证） | — | `User` |
 | GET | `/modules` | 模块广场（预留机制） | — | `ListModulesResponse` |
 | GET | `/healthz` `/readyz` | 存活/就绪（免认证） | — | 纯文本 |
@@ -61,7 +61,7 @@
 
 ## 4. WebSocket
 
-- 握手：`wss://mingli.bond/jiuju/ws?token=<JWT>`，nginx 需透传
+- 握手：`wss://mingli.bond/linzhouji/ws?token=<JWT>`，nginx 需透传
   `Upgrade/Connection` 头
 - 鉴权失败：HTTP 401 拒绝升级；鉴权通过后进入事件循环
 

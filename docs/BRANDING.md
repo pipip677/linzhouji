@@ -13,21 +13,24 @@
 
 ## 品牌名与技术标识分层
 
-为避免品牌调整引发大面积代码改动，展示名与工程标识解耦：
+展示名与工程标识已统一到同一品牌词根 `linzhouji`（2026-12 重构，
+仓库由 shenmu-jiuju 改名，趁上线前无外部消费者时一次性完成）：
 
-| 用途 | 取值 | 说明 |
-| --- | --- | --- |
-| 小程序/界面展示名、文档面向用户处 | 麟州集 | 唯一对外品牌名 |
-| GitHub 仓库名 | shenmu-jiuju | 拼音工程标识，暂不随品牌改动 |
-| Go module path | github.com/pipip677/shenmu-jiuju | 改 module path 影响全量 import，单独评估 |
-| 后端包名 | jiuju / drink / platform / auth | 技术标识符，不面向用户 |
-| proto 包名 | jiuju.v1 | 同上，破坏性变更才调整 |
-| 部署路径 | /jiuju/ | nginx location，保持稳定 |
-| 环境变量前缀 | JIUJU_ | 保持稳定 |
+| 用途 | 取值 |
+| --- | --- |
+| 小程序/界面展示名、文档面向用户处 | 麟州集 |
+| GitHub 仓库名 | linzhouji（旧地址 GitHub 自动重定向） |
+| 本地工程目录 | ~/go/src/linzhouji |
+| Go module path | github.com/pipip677/linzhouji |
+| 入口包 | cmd/linzhouji |
+| proto 包名 / go package | linzhouji.v1 / linzhoujiv1，目录 proto/linzhouji/v1 |
+| 部署路径 | nginx location /linzhouji/ |
+| 环境变量前缀 | LINZHOUJI_ |
+| 镜像/容器名 | linzhouji-api |
 
-规则：**面向用户的文字用「麟州集」，代码标识符维持现状**。
-将来模块增多、要做整体技术品牌升级时，再单开重构分支统一改 module path
-与包名，不与功能开发混在一起。
+规则：**面向用户称「麟州集」，代码与部署标识用 `linzhouji`**，两者一一对应。
+业务功能包名不绑品牌，保持功能语义：`drink` / `platform` / `auth` /
+`realtime`，新增模块同样用功能名。数据库表名、迁移文件名不含品牌词，不随品牌改动。
 
 ## 模块命名（后续扩展）
 
