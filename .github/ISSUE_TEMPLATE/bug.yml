@@ -1,0 +1,34 @@
+name: 缺陷报告
+description: 记录可复现的问题，hotfix 分支据此创建
+title: "[fix] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: env
+    attributes:
+      label: 环境
+      options:
+        - local 本地
+        - test mingli.bond 测试环境
+        - prod 正式环境
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 房主开房（20 个=1 瓶，关闭欠账）
+        2. 成员进房……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望与实际
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志 / 截图 / 请求响应

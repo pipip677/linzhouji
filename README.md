@@ -27,7 +27,10 @@ shenmu-jiuju/
 │   ├── DOMAIN-DRINK.md      # 神木喝酒记分领域规则（业务唯一来源）
 │   ├── ARCHITECTURE.md      # 架构、模块预留机制、实时同步设计
 │   ├── API.md               # HTTP/WS 接口与错误码
+│   ├── WORKFLOW.md          # 分支/提交/PR/合并/发布的强制流程规定
 │   └── DEPLOY.md            # 测试期 mingli.bond 部署
+├── CLAUDE.md                # AI 协作常驻指令（WORKFLOW 的精简强制版）
+└── .github/                 # CI、PR 与 Issue 模板、分支保护清单见 WORKFLOW
 ├── backend/
 │   ├── cmd/jiuju/           # 入口：装配，不含业务
 │   ├── internal/
@@ -52,7 +55,7 @@ shenmu-jiuju/
 cd backend
 cp .env.example .env        # 填 JIUJU_JWT_SECRET
 make check                  # vet + 单测（CI 同款）
-make run                    # 本地起服务，默认 :8090
+make run                    # 先建分支再动手，流程见 docs/WORKFLOW.md
 curl localhost:8090/healthz
 ```
 
@@ -61,6 +64,7 @@ curl localhost:8090/healthz
 - [x] 领域规则与瓶/个/欠账纯函数（含单测）、房间码生成器（含单测）
 - [x] proto 契约、HTTP/WS 接口文档、模块扩展接口
 - [x] SQLite 迁移编排、模块注册装配、健康检查、模块广场接口
+- [x] 完整开发流程规定：[WORKFLOW.md](docs/WORKFLOW.md)（拉分支→测试→PR→Squash 合并）
 - [ ] 微信登录与 JWT、房间/成员 HTTP 接口与权限矩阵
 - [ ] drink 记分 service/store/handler、WS Hub 与版本号对账
 - [ ] uni-app 前端工程初始化与端到端验收场景

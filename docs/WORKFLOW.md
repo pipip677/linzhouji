@@ -1,0 +1,154 @@
+# 开发工作流规定
+
+本文件是本仓库**强制性**的开发流程规定，适用于所有协作者与 AI 编程助手。
+AI 助手的精简常驻版见仓库根 `CLAUDE.md`，内容冲突时以本文件为准。
+
+## 1. 分支模型
+
+| 分支 | 生命周期 | 用途 | 谁能写入 |
+| --- | --- | --- | --- |
+| `main` | 永久 | 始终可部署到测试环境（mingli.bond） | 仅通过 PR 合并，禁止直接 push |
+| `feat/<scope>-<desc>` | 短期 | 新功能 | 分支作者 |
+| `fix/<scope>-<desc>` | 短期 | 缺陷修复 | 分支作者 |
+| `chore/<desc>` | 短期 | 工程化、依赖、配置 | 分支作者 |
+| `docs/<desc>` | 短期 | 文档 | 分支作者 |
+| `hotfix/<desc>` | 短期 | 线上紧急修复，从 main 拉、合回 main | 分支作者 |
+
+命名规则：
+
+- 全小写、kebab-case，`<scope>` 用模块名（`drink`/`platform`/`auth`/`realtime`…）
+- 示例：`feat/drink-score-record`、`fix/auth-jwt-expiry`、`chore/ci-go-cache`
+- 一个分支只做一件事，寿命不超过 3 天；做不完拆小，不在长命分支上堆功能
+
+## 2. 标准开发流程（从拉分支到合并）
+
+```bash
+# ① 开工前同步主干
+git switch main
+git pull --ff-only
+
+# ② 从最新 main 拉特性分支
+git switch -c feat/drink-score-record
+
+# ③ 小步开发，按语义频繁提交（提交规范见第 5 节）
+git add -p
+git commit -m "feat(drink): 新增记分流水写入与欠账校验"
+
+# ④ 推送前必须本地全绿（后端）
+cd backend && make check         # go vet + go test -race
+# 前端工程就位后：cd frontend && npm run check
+
+# ⑤ 首次推送并建立上游
+git push -u origin HEAD
+
+# ⑥ 开 PR（gh 未配置时在 GitHub 网页开，模板会自动加载）
+gh pr create --fill
+
+# ⑦ CI 全绿 + 评审通过 → GitHub 上 Squash and merge → 删除远程分支
+git switch main && git pull --ff-only && git branch -d feat/drink-score-record
+```
+
+硬性门槛：
+
+1. **本地 `make check` 不绿不许 push**
+2. PR 的 CI 不绿不许合并
+3. 合并前分支必须跟上最新 main（GitHub 设置 required branches up-to-date）
+4. 任何时候禁止 `git push --force` 到 main；特性分支自己负责，rebase 后
+   需要 `--force-with-lease`，不许用裸 `--force`
+
+## 3. 合并到 main 的规定
+
+- 唯一合并方式：**Squash and merge**。main 上一个 PR 对应一个语义提交，
+  合并标题必须符合 Conventional Commits（见第 5 节）
+- 合并后立即删除远程特性分支，本地分支用 `git branch -d` 清理
+- main 的每次合并都应可部署、可回滚；不允许「先合进去后面再补」的半成品
+- 合并到 main 即触发测试环境部署（部署方式见 DEPLOY.md），部署失败按 hotfix 处理
+- 仓库建立远端后，按第 7 节清单配置分支保护，把上述规定变成 GitHub 强制项
+
+## 4. Proto First 与数据库迁移规定
+
+### 协议（proto/jiuju/v1/）
+
+1. 新接口/字段**先改 proto 与 docs/API.md，评审契约，再写实现**
+2. 字段只增不删，字段号（tag number）永不复用；废弃字段标 `deprecated` 保留一个版本周期
+3. 传输层当前用 JSON，字段名与 proto camelCase 同名；破坏性变更开 `/v2`，不动 `/v1`
+
+### 数据库迁移
+
+1. 迁移只增不改：已发布的 SQL 文件不许编辑，新变更追加
+   `backend/internal/storage/migrations/0002_xxx.sql`（平台表）或模块内新版 schema
+2. 迁移必须向后兼容旧二进制（只加表/列/索引），保证回滚镜像能启动
+3. 迁移在服务启动时事务内自动执行；本地验证至少跑一次「空库启动」和「旧库升级启动」
+
+### 领域规则
+
+业务规则有争议时，先改 `docs/DOMAIN-DRINK.md`（或对应模块领域文档），
+再改代码；文档与实现不一致视为缺陷。
+
+## 5. 提交信息规范
+
+Conventional Commits，中文描述：
+
+```
+<type>(<scope>): <主题>
+
+<正文：为什么这么做，必要时说明取舍>
+
+<脚注>
+```
+
+- type：`feat` 新功能 / `fix` 缺陷 / `docs` 文档 / `refactor` 重构 /
+  `test` 测试 / `chore` 工程化 / `perf` 性能 / `ci` 流水线
+- scope：模块或层名，如 `drink`、`platform`、`auth`、`realtime`、`deploy`
+- 主题一句话说清「做了什么」，正文说「为什么」
+- AI 协作产生的提交，结尾保留：
+  `Co-Authored-By: Claude Code <noreply@anthropic.com>`
+- 示例：`feat(drink): 撤销流水改为软删并写审计日志`
+
+## 6. 环境与发布晋升
+
+| 环境 | 触发 | 数据 | 域名 |
+| --- | --- | --- | --- |
+| local | 本机 `make run` | 本地 SQLite 文件（不入库） | localhost:8090 |
+| test | main 分支合并后部署 | 服务器 SQLite volume | mingli.bond/jiuju |
+| prod | 打 tag `vX.Y.Z` 后手动发布（正式期启用） | 独立备份 | 独立域名（待定） |
+
+- 配置只走环境变量（12-factor），`.env` 不入库，新变量必须同步 `.env.example`
+- 测试期微信凭证用小程序测试号；正式 AppID/Secret 只存在服务器 `.env`
+- 版本号遵循语义化版本，发布时更新 CHANGELOG 并打 annotated tag
+
+### Hotfix 流程
+
+```bash
+git switch main && git pull --ff-only
+git switch -c hotfix/jwt-nil-panic
+# 修复 + 补回归测试 + make check
+git push -u origin HEAD      # 开 PR，标题标 hotfix
+# 合并后立即部署 test 验证，再按正式期流程发布
+```
+
+不允许在服务器上直接改代码/数据库「救火」；紧急处置后必须补 hotfix PR 留痕。
+
+## 7. GitHub 分支保护设置清单（建仓后一次性配置）
+
+仓库远端创建后，在 Settings → Branches → Add rule 对 `main` 配置：
+
+- [x] Require a pull request before merging
+  - 个人开发期 Required approvals 可设 0，但保留 PR 机制；有协作者后设 1
+- [x] Require status checks to pass before merging，勾选 `ci/backend`
+- [x] Require branches to be up to date before merging
+- [x] Require conversation resolution before merging
+- [ ] Do not allow bypassing the above settings（个人项目可先不勾，团队协作后勾上）
+- [x] Restrict deletions（禁止删 main）
+- [x] Block force pushes
+
+## 8. 测试与评审自查清单
+
+每个 PR 合并前自查：
+
+- [ ] `make check`（后端 vet + race 测试）/ `npm run check`（前端）本地全绿
+- [ ] 新业务规则有单测；纯函数优先，平台/WX 相关能力靠接口隔离
+- [ ] proto/API 文档与实现一致；迁移只增不改且空库可启动
+- [ ] 权限矩阵（owner/admin/member）的每个分支至少一个用例覆盖
+- [ ] 无 `.env`、密钥、数据库文件、`node_modules` 入库
+- [ ] PR 描述写清测试方式与部署影响（见 PR 模板）

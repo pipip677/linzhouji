@@ -1,0 +1,29 @@
+name: 功能需求
+description: 新模块或新功能，先写清场景与规则再进入 Proto First 流程
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 场景与规则
+      description: 谁在什么情况下用，业务规则是什么（领域规则先写文档再写代码）
+      placeholder: 例：酒局结束后房主一键结算，按瓶数 AA……
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块
+      options:
+        - drink 喝酒记分
+        - platform 平台能力（房间/成员/登录）
+        - realtime 实时同步
+        - 新模块（请在场景里说明）
+    validations:
+      required: true
+  - type: textarea
+    id: proto
+    attributes:
+      label: 协议草案（可选）
+      description: 预判的接口/事件，后续在 proto 与 docs/API.md 定稿
