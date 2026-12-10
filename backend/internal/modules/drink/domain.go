@@ -43,6 +43,49 @@ func CanApply(balance int64, delta int32, allowDebt bool) bool {
 	return balance+int64(delta) >= 0
 }
 
+// MaxDeltaAbs 单笔记分绝对值上限，防误触/刷接口（API.md 约定 100）。
+const MaxDeltaAbs = 100
+
+// ValidateDelta 校验记分变化量：非零且绝对值不超过上限。
+func ValidateDelta(delta int32) error {
+	if delta == 0 {
+		return ErrInvalidDelta
+	}
+	if delta > MaxDeltaAbs || delta < -MaxDeltaAbs {
+		return ErrInvalidDelta
+	}
+	return nil
+}
+
+// Aggregate 从有效流水聚合每个目标用户的余额与累计喝酒量。
+// 纯函数，撤销（revoked）的记录不应传入；initialScore 为房间初始余额。
+func Aggregate(records []RecordDelta, initialScore int32) map[int64]MemberTotals {
+	out := make(map[int64]MemberTotals, len(records))
+	for _, r := range records {
+		t := out[r.TargetUserID]
+		t.UserID = r.TargetUserID
+		t.Balance += int64(r.Delta)
+		if r.Delta > 0 {
+			t.DrunkTotal += int64(r.Delta)
+		}
+		out[r.TargetUserID] = t
+	}
+	// 初始余额计入余额但不计入累计喝酒。
+	if initialScore != 0 {
+		for uid, t := range out {
+			t.Balance += int64(initialScore)
+			out[uid] = t
+		}
+	}
+	return out
+}
+
+// RecordDelta 聚合输入的最小结构，避免 domain 依赖存储层完整类型。
+type RecordDelta struct {
+	TargetUserID int64
+	Delta        int32
+}
+
 // MemberTotals 排名输入：service 层从流水聚合后传入。
 type MemberTotals struct {
 	UserID     int64
