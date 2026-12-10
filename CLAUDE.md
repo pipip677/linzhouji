@@ -1,11 +1,16 @@
-# CLAUDE.md — 神木酒局项目协作指令
+# CLAUDE.md — 麟州集项目协作指令
 
 本文件是 AI 编程助手在本仓库工作时的强制指令；完整规定见
 [docs/WORKFLOW.md](docs/WORKFLOW.md)，冲突时以 WORKFLOW 为准。
 
 ## 项目是什么
 
-面向陕西榆林神木酒桌的模块化微信小程序，首个模块是喝酒记分（drink）。
+品牌名**麟州集**（神木古称麟州，「集」为模块化聚会平台，命名约定见
+[docs/BRANDING.md](docs/BRANDING.md)）：面向陕西榆林神木本地聚会场景的
+模块化微信小程序，首个模块是喝酒记分（drink），品牌不绑定单一玩法。
+面向用户的文字统一用「麟州集」；`shenmu-jiuju`/`jiuju` 是技术标识，
+代码标识符维持现状，不随品牌改动。
+
 技术栈：Go 1.23 标准库后端 + SQLite（纯 Go 驱动，免 CGO）+ uni-app(Vue3+TS)
 双端前端，测试期部署在 mingli.bond（nginx `/jiuju/` 路径，服务器 `ssh sunan`）。
 业务规则唯一来源 [docs/DOMAIN-DRINK.md](docs/DOMAIN-DRINK.md)，

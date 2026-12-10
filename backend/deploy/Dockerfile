@@ -1,4 +1,4 @@
-# 神木酒局后端镜像：纯 Go 静态构建（modernc.org/sqlite 免 CGO），scratch 运行。
+# 麟州集后端镜像：纯 Go 静态构建（modernc.org/sqlite 免 CGO），scratch 运行。
 FROM golang:1.23-alpine AS build
 WORKDIR /src
 
