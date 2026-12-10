@@ -1,64 +1,67 @@
-# 前端（uni-app · Vue3 + TS）
+# 麟州集前端（uni-app · Vue3 + TS）
 
-一套代码双端编译：微信小程序（主）+ H5（测试/分享）。本目录在骨架阶段只放
-规划，工程初始化命令如下，执行后即产生完整 node 工程。
+一套代码双端编译：**微信小程序**（主）+ **H5**（测试/分享）。
+品牌名「麟州集」，工程标识与后端 `linzhouji` 对齐。
 
-## 1. 初始化
+## 1. 环境与命令
+
+Node 18+（本机 Node 25 验证通过），包管理用 npm：
 
 ```bash
-# 需 Node 18+，npx 拉取官方 vue3-ts 模板
-npx degit dcloudio/uni-preset-vue#vite-ts .
 npm install
-# 微信端：npm run dev:mp-weixin，用微信开发者工具导入 dist/dev/mp-weixin
-# H5 端：npm run dev:h5
+npm run dev:h5           # H5 本地开发
+npm run dev:mp-weixin    # 微信小程序开发，产物 dist/dev/mp-weixin 用微信开发者工具导入
+npm run build:h5         # H5 生产构建 → dist/build/h5
+npm run build:mp-weixin  # 小程序生产构建 → dist/build/mp-weixin
+npm run check            # vue-tsc 类型检查 + vitest 单测（CI 同款）
+npm run test             # 仅跑 vitest
 ```
 
-## 2. 目录约定（强制按模块分目录，见 WORKFLOW 第 4 节）
+> 依赖锁定注意：`@types/node` 用 package.json `overrides` 锁到 20.x，
+> 否则最新版用了 TS5 语法，与模板的 TypeScript 4.9 冲突。
+> vitest 用独立 `vitest.config.ts`（不加载 uni 插件，纯函数测试）。
+
+## 2. 目录结构（WORKFLOW 第 4.3 节分层）
 
 ```
 src/
-├── pages/                   # 仅平台级页面：模块广场、我的
-│   ├── index/index.vue      # 模块广场：GET /v1/modules 驱动，未上线显示敬请期待
-│   └── mine/index.vue       # 我的：昵称头像、我参与的房间
-├── modules/                 # 业务模块，与后端 internal/modules 一一对应
-│   └── drink/               # 喝酒记分模块，自包含、禁止被其他模块直接 import 内部
-│       ├── api.ts           # 本模块 HTTP/WS 调用，类型对齐 proto
-│       ├── store.ts         # pinia 模块状态
-│       ├── components/
-│       │   ├── ScoreBoard.vue   # 成员余额表（瓶/个换算展示）
-│       │   ├── RecordDialog.vue # 记分弹层（仅 owner/admin 可操作）
-│       │   └── RankCards.vue    # 喝最多/欠最多/酒王/总进度
-│       └── pages/
-│           ├── join.vue    # 进房：wx.scanCode 扫码 / 手输 6 位房间号
-│           └── detail.vue  # 房间主页：记分板、统计卡片、流水/审计 Tab
-├── api/                     # 仅跨模块公共客户端（JWT 注入、错误信封）
-├── components/              # 仅跨模块公共组件
-├── realtime/                # WS 公共客户端：订阅、心跳、版本对账、重连
-├── store/                   # 平台级 pinia（auth、当前房间）
-└── utils/
+├── config/            # API/WS 基址，VITE_ 环境变量注入
+├── api/               # 跨模块公共 HTTP 客户端（JWT 注入、错误信封、401 清 token）
+├── types/api.ts       # 与后端 proto/linzhouji/v1 对齐的 TS 类型
+├── store/auth.ts      # 平台级登录状态（轻量 composable，无额外状态库）
+├── modules/           # 业务模块，与后端 internal/modules 一一对应，自包含
+│   ├── auth/          #   登录（wx.login / dev-login）
+│   ├── room/          #   房间生命周期、历史、地点、分享、小程序码、scene 解析
+│   └── drink/         #   喝酒记分：api、domain 纯函数（瓶个换算）
+├── pages/             # 平台级页面
+│   ├── index/         #   模块广场（GET /modules 驱动，未上线显示敬请期待）
+│   ├── room/join      #   进房：手输房号 + 扫码，scene 冷启动解析
+│   ├── room/detail    #   房间详情：统计卡片、成员记分、最新流水
+│   └── mine/          #   我的：登录、历史酒局
+├── App.vue            # 启动回查登录态
+├── pages.json         # 路由与导航样式
+└── manifest.json      # 应用配置（mp-weixin.appid 待填，应用名麟州集）
 ```
 
-新模块 = 新建 `src/modules/<name>/` 自包含目录 + 在模块广场注册一次，
-不修改其他模块目录，从结构上避免并行开发的合并冲突。
+模块内部文件不被其他模块直接 import；跨模块只走 `api/`、`store/` 与 `types/`。
 
 ## 3. 双端差异（条件编译）
 
 | 能力 | 微信小程序 | H5 |
 | --- | --- | --- |
-| 进房 | `wx.scanCode` 扫小程序码 + 手输 | 仅手输房间号（JSSDK 扫码留后续） |
-| 登录 | `wx.login` → `/v1/auth/wx-login` | 昵称+设备 ID 临时账号，不可当房主 |
-| WS | `wss://` 直连 | 同左，浏览器原生 WebSocket |
-|  API 基址 | `https://mingli.bond/linzhouji/api/v1` | 同左 |
+| 进房 | `uni.scanCode` 扫小程序码 + 手输 | 仅手输房号（JSSDK 扫码留后续） |
+| 登录 | `uni.login` → `/v1/auth/wx-login` | dev-login 临时账号（后端开关） |
+| API | `https://mingli.bond/linzhouji/api/v1` | 同左 |
+| WS | `wss://`（realtime 分支接入） | 同左 |
 
-## 4. 实时性约定（与后端 ARCHITECTURE.md 第 3 节对齐）
+条件编译写法见 `store/auth.ts`：平台差异在函数体内单次赋值，
+保证 vue-tsc（不识别条件编译注释）不报重复声明。
 
-1. 进房先 GET 快照，再 WS subscribe
-2. 收到事件比对 `version`，不连续立即重新 GET 快照
-3. 30s 无任何消息主动拉一次快照兜底
-4. WS 断开指数退避重连，重连成功后重新订阅当前房间
+## 4. 当前范围与下一步
 
-## 5. 首个验收场景（drink 模块端到端）
+已落地：工程初始化、HTTP 基础设施、类型契约、auth/room/drink 三个模块的
+API 封装、瓶个换算纯函数（含 4 个单测）、四个页面骨架（模块广场/进房/
+详情/我的），H5 与小程序双端构建通过。
 
-房主开房（20 个=1 瓶、允许欠账）→ 两人扫码进房 → 房主给成员 +3、+18 →
-界面显示「1 瓶 1 个」→ 再 -1 触发欠账卡片「欠 1 个」→ 普通成员看不到记分按钮
-→ 切到日志 Tab 能看到每条操作人和时间 → 杀进程重进分数一致。
+下一步：记分交互弹层（owner/admin 操作）、WS 实时刷新、canvas 战报分享图、
+pinia 引入评估（当前 composable 够用）。
