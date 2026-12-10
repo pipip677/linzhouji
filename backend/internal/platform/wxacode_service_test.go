@@ -26,7 +26,7 @@ func TestRoomQRCodeCachingAndPermission(t *testing.T) {
 	qr := &stubQr{img: []byte("FAKE-JPEG-BYTES")}
 	svc.WithWxacode(qr, "pages/room/join")
 
-	snap, err := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, err := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestRoomQRCodeRejectsOutsiderAndClosedRoom(t *testing.T) {
 	svc, authStore, ownerID, _ := setup(t, 50)
 	svc.WithWxacode(&stubQr{img: []byte("x")}, "pages/room/join")
 
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	code := snap.Room.Code
 
 	outsider, _ := authStore.CreateTemp(ctx, "外人")
@@ -77,7 +77,7 @@ func TestRoomQRCodeRejectsOutsiderAndClosedRoom(t *testing.T) {
 func TestRoomQRCodeUnavailableWhenNotConfigured(t *testing.T) {
 	ctx := context.Background()
 	svc, _, ownerID, _ := setup(t, 50)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	if _, err := svc.RoomQRCode(ctx, snap.Room.Code, ownerID); !errors.Is(err, ErrQRUnavailable) {
 		t.Fatalf("未配置 client 应报 ErrQRUnavailable，实际 %v", err)
 	}
@@ -88,7 +88,7 @@ func TestRoomQRCodePropagatesClientError(t *testing.T) {
 	svc, _, ownerID, _ := setup(t, 50)
 	wantErr := errors.New("微信限流")
 	svc.WithWxacode(&stubQr{err: wantErr}, "pages/room/join")
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	if _, err := svc.RoomQRCode(ctx, snap.Room.Code, ownerID); !errors.Is(err, wantErr) {
 		t.Fatalf("client 错误应透传，实际 %v", err)
 	}

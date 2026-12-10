@@ -36,7 +36,7 @@ func TestCreateRoomDefaults(t *testing.T) {
 	ctx := context.Background()
 	svc, _, ownerID, _ := setup(t, 50)
 
-	snap, err := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, err := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestCreateRoomDefaults(t *testing.T) {
 func TestJoinIdempotent(t *testing.T) {
 	ctx := context.Background()
 	svc, _, ownerID, memberID := setup(t, 50)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	code := snap.Room.Code
 
 	first, err := svc.Join(ctx, code, memberID)
@@ -81,7 +81,7 @@ func TestJoinIdempotent(t *testing.T) {
 func TestSnapshotRejectsOutsider(t *testing.T) {
 	ctx := context.Background()
 	svc, authStore, ownerID, _ := setup(t, 50)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 
 	outsider, err := authStore.CreateTemp(ctx, "外人")
 	if err != nil {
@@ -95,7 +95,7 @@ func TestSnapshotRejectsOutsider(t *testing.T) {
 func TestJoinClosedOrMissingRoom(t *testing.T) {
 	ctx := context.Background()
 	svc, _, ownerID, memberID := setup(t, 50)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 
 	if err := svc.Leave(ctx, snap.Room.Code, ownerID); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestJoinClosedOrMissingRoom(t *testing.T) {
 func TestOwnerLeaveClosesRoom(t *testing.T) {
 	ctx := context.Background()
 	svc, _, ownerID, memberID := setup(t, 50)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	_, _ = svc.Join(ctx, snap.Room.Code, memberID)
 
 	// 普通成员退房不关房。
@@ -126,19 +126,27 @@ func TestOwnerLeaveClosesRoom(t *testing.T) {
 		t.Fatalf("成员退房后应剩房主 1 人，实际 %d", len(again.Members))
 	}
 
-	// 房主退房 → 关房。
+	// 房主退房 → 关房：成员仍可看档案，但 Join 必须拒绝。
 	if err := svc.Leave(ctx, snap.Room.Code, ownerID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SnapshotOf(ctx, snap.Room.Code, ownerID); !errors.Is(err, ErrRoomNotFound) {
-		t.Fatalf("房主退房后应关房，实际 %v", err)
+	archived, err := svc.SnapshotOf(ctx, snap.Room.Code, ownerID)
+	if err != nil {
+		t.Fatalf("关房后成员应能查看档案，实际 %v", err)
+	}
+	if archived.Room.Status != RoomClosed {
+		t.Fatalf("档案状态应为 closed，实际 %s", archived.Room.Status)
+	}
+	// 新人不能再进已关房房间。
+	if _, err := svc.Join(ctx, snap.Room.Code, memberID); !errors.Is(err, ErrRoomNotFound) {
+		t.Fatalf("关房后 Join 应报 ErrRoomNotFound，实际 %v", err)
 	}
 }
 
 func TestRoomFull(t *testing.T) {
 	ctx := context.Background()
 	svc, authStore, ownerID, _ := setup(t, 2)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 
 	first, err := authStore.CreateTemp(ctx, "甲")
 	if err != nil {
@@ -179,7 +187,7 @@ func TestCreateRoomRetriesOnCodeConflict(t *testing.T) {
 	svc.withRand(&seqReader{})
 
 	// 第一次开房占用 AAAAAA。
-	first, err := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	first, err := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +195,7 @@ func TestCreateRoomRetriesOnCodeConflict(t *testing.T) {
 		t.Fatalf("首个房号应为 AAAAAA，实际 %s", first.Room.Code)
 	}
 	// 第二次先撞 AAAAAA，重试取下一序列房号成功。
-	snap, err := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, err := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	if err != nil {
 		t.Fatalf("撞号应重试成功，实际 %v", err)
 	}
@@ -199,7 +207,7 @@ func TestCreateRoomRetriesOnCodeConflict(t *testing.T) {
 func TestLeaveWithoutMembership(t *testing.T) {
 	ctx := context.Background()
 	svc, authStore, ownerID, _ := setup(t, 50)
-	snap, _ := svc.CreateRoom(ctx, ownerID, RoomSettings{})
+	snap, _ := svc.CreateRoom(ctx, ownerID, CreateRoomParams{Settings: RoomSettings{}})
 	outsider, _ := authStore.CreateTemp(ctx, "外人")
 	if err := svc.Leave(ctx, snap.Room.Code, outsider.ID); !errors.Is(err, ErrNotMember) {
 		t.Fatalf("非成员退房应报 ErrNotMember，实际 %v", err)

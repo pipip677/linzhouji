@@ -60,6 +60,14 @@ message CreateRoomRequest {
   RoomSettings settings = 1;
 }
 
+// 酒局地点：小程序 chooseLocation 选点结果，经纬度可选（仅手填地名时为空）。
+message RoomLocation {
+  string name = 1;          // 地点名，如「神木市人民路烧烤店」
+  string address = 2;       // 详细地址
+  double latitude = 3;
+  double longitude = 4;
+}
+
 message Room {
   string code = 1;          // 6 位房间号
   RoomSettings settings = 2;
@@ -67,6 +75,13 @@ message Room {
   string status = 4;        // active | closed
   int64 version = 5;        // 房间版本号，每次写操作 +1
   int64 created_at = 6;
+  RoomLocation location = 7;
+  int64 closed_at = 8;      // 关房时间，未关为 0
+}
+
+// 开房/改设置时携带的地点（可选）。
+message UpdateLocationRequest {
+  RoomLocation location = 1;
 }
 
 message JoinRoomRequest {}
@@ -122,4 +137,43 @@ message ListAuditLogsRequest {
 message ListAuditLogsResponse {
   repeated AuditLog logs = 1;
   int64 next_cursor = 2;    // 0 表示没有更多
+}
+
+// ---------- 酒局档案（历史与分享）----------
+
+// 历史酒局列表项：我参与过的房间（含已关房），按参与时间倒序。
+message RoomSummary {
+  string code = 1;
+  string title = 2;
+  RoomLocation location = 3;
+  string status = 4;        // active | closed
+  int32 member_count = 5;
+  string my_role = 6;       // 我在该房间的角色
+  int64 created_at = 7;
+  int64 closed_at = 8;
+}
+
+message ListMyRoomsRequest {
+  string status = 1;        // 空=全部，active | closed
+  int64 cursor = 2;         // 游标（上一页最后一条 room_members.id）
+  int32 limit = 3;
+}
+
+message ListMyRoomsResponse {
+  repeated RoomSummary rooms = 1;
+  int64 next_cursor = 2;
+}
+
+// 酒局战报/分享卡片数据：前端据此渲染分享卡片或 canvas 战报图。
+message RoomShareInfo {
+  string code = 1;
+  string title = 2;
+  RoomLocation location = 3;
+  int64 created_at = 4;
+  int64 closed_at = 5;
+  int32 member_count = 6;
+  // 小程序转发 path 与 scene，前端 onShareAppMessage 直接使用。
+  string page_path = 7;     // pages/room/join?room=<code>
+  string scene = 8;         // room=<code>
+  // 结算数据由 drink 模块后续填充，本消息先预留结构位置。
 }

@@ -20,11 +20,14 @@
 
 | 方法 | 路径 | 权限 | 说明 | 状态 |
 | --- | --- | --- | --- | --- |
-| POST | `/rooms` | 登录用户 | 开房，body=`CreateRoomRequest`（可空走默认设置），创建者自动 owner，返回 `RoomSnapshot` | ✅ |
-| GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`（进房/重连对账），非成员 403 | ✅ |
-| POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomSnapshot`；房间满返回 `ROOM_FULL` | ✅ |
+| POST | `/rooms` | 登录用户 | 开房，body=`CreateRoomRequest`（可空走默认设置，可带 `location`），创建者自动 owner，返回 `RoomSnapshot` | ✅ |
+| GET | `/me/rooms?status=&cursor=&limit=` | 登录用户 | 我参与过的酒局（含已关房），倒序游标分页；status 空=全部 | ✅ |
+| GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`，**已关房的档案成员仍可查看**，非成员 403 | ✅ |
+| POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomSnapshot`；房间满返回 `ROOM_FULL`；已关房 404 | ✅ |
 | POST | `/rooms/{code}/leave` | 成员 | 退房；owner 退房触发关房，成功返回 204 | ✅ |
 | GET | `/rooms/{code}/qrcode` | 房间成员 | 房间小程序码（`image/jpeg` 二进制，非 JSON）；未配置微信凭证返回 `QR_UNAVAILABLE` 503 | ✅ |
+| PUT | `/rooms/{code}/location` | owner/admin | 更新酒局地点，body=`UpdateLocationRequest` | ✅ |
+| GET | `/rooms/{code}/share` | 房间成员 | 分享卡片数据 `RoomShareInfo`（含转发 path/scene，关房档案也可取） | ✅ |
 | PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` | 计划中 |
 | PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` | 计划中 |
 | DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） | 计划中 |

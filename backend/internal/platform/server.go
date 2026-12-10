@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/pipip677/shenmu-jiuju/internal/apperr"
 	"github.com/pipip677/shenmu-jiuju/internal/auth"
@@ -21,14 +22,27 @@ func NewServer(svc *Service) *Server {
 // RegisterRoutes 由统一入口 main.go 调用，挂在鉴权中间件之后。
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/rooms", s.handleCreate())
+	mux.Handle("GET /v1/me/rooms", s.handleMyRooms())
 	mux.Handle("GET /v1/rooms/{code}", s.handleSnapshot())
 	mux.Handle("POST /v1/rooms/{code}/join", s.handleJoin())
 	mux.Handle("POST /v1/rooms/{code}/leave", s.handleLeave())
 	mux.Handle("GET /v1/rooms/{code}/qrcode", s.handleQRCode())
+	mux.Handle("PUT /v1/rooms/{code}/location", s.handleUpdateLocation())
+	mux.Handle("GET /v1/rooms/{code}/share", s.handleShare())
 }
 
 type createRoomRequest struct {
 	Settings RoomSettings `json:"settings"`
+	Location Location     `json:"location"`
+}
+
+type updateLocationRequest struct {
+	Location Location `json:"location"`
+}
+
+type myRoomsResponse struct {
+	Rooms      []RoomSummary `json:"rooms"`
+	NextCursor int64         `json:"nextCursor"`
 }
 
 func (s *Server) handleCreate() http.Handler {
@@ -42,13 +56,95 @@ func (s *Server) handleCreate() http.Handler {
 				return
 			}
 		}
-		snap, err := s.svc.CreateRoom(req.Context(), user.ID, in.Settings)
+		snap, err := s.svc.CreateRoom(req.Context(), user.ID, CreateRoomParams{
+			Settings: in.Settings,
+			Location: in.Location,
+		})
 		if err != nil {
 			writeServiceError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, snap)
 	})
+}
+
+func (s *Server) handleMyRooms() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		user := auth.MustCurrentUser(req.Context())
+		status := req.URL.Query().Get("status")
+		cursor := parseCursor(req.URL.Query().Get("cursor"))
+		limit := parseLimit(req.URL.Query().Get("limit"))
+		rooms, next, err := s.svc.ListMyRooms(req.Context(), user.ID, status, cursor, limit)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, myRoomsResponse{Rooms: rooms, NextCursor: next})
+	})
+}
+
+func (s *Server) handleUpdateLocation() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		user := auth.MustCurrentUser(req.Context())
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "房间号格式非法"})
+			return
+		}
+		var in updateLocationRequest
+		if err := decodeBody(w, req, &in); err != nil {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "请求体不是合法 JSON"})
+			return
+		}
+		snap, err := s.svc.UpdateLocation(req.Context(), code, user.ID, in.Location)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, snap)
+	})
+}
+
+func (s *Server) handleShare() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		user := auth.MustCurrentUser(req.Context())
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "房间号格式非法"})
+			return
+		}
+		info, err := s.svc.ShareInfo(req.Context(), code, user.ID)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, info)
+	})
+}
+
+func parseCursor(raw string) int64 {
+	var n int64
+	if raw != "" {
+		n, _ = strconv.ParseInt(raw, 10, 64)
+	}
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+func parseLimit(raw string) int {
+	var n int
+	if raw != "" {
+		n, _ = strconv.Atoi(raw)
+	}
+	if n <= 0 {
+		return 20
+	}
+	if n > 100 {
+		return 100
+	}
+	return n
 }
 
 func (s *Server) handleSnapshot() http.Handler {
@@ -105,6 +201,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrRoomNotFound):
 		apperr.Write(w, apperr.ErrRoomNotFound)
+	case errors.Is(err, ErrForbidden):
+		apperr.Write(w, apperr.ErrForbidden)
 	case errors.Is(err, ErrNotMember):
 		apperr.Write(w, apperr.ErrForbidden)
 	case errors.Is(err, ErrRoomFull):
