@@ -1,0 +1,30 @@
+# ---- 环境与密钥 ----
+.env
+.env.*
+!.env.example
+
+# ---- Go ----
+backend/jiuju
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.test
+*.out
+
+# ---- 前端（uni-app）----
+node_modules/
+frontend/dist/
+frontend/unpackage/
+frontend/.hbuilderx/
+
+# ---- 日志/临时 ----
+*.log
+tmp/
+coverage/
+
+# ---- OS / IDE ----
+.DS_Store
+.idea/
+.vscode/
+*.swp

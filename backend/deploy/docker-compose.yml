@@ -1,0 +1,25 @@
+# 神木酒局后端编排。复用 ai-mingli 现网 docker 网络，不暴露宿主端口。
+# 首次：cp .env.example .env 并填好密钥与微信凭证；docker compose up -d --build
+services:
+  jiuju-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: shenmu-jiuju-api:dev
+    container_name: shenmu-jiuju-api
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      JIUJU_DB_PATH: /data/app.db
+      JIUJU_HTTP_ADDR: ":8090"
+    volumes:
+      - ~/shenmu-jiuju/data:/data
+    networks:
+      - mingli-net
+    mem_limit: 128m
+
+networks:
+  mingli-net:
+    external: true
+    name: ai-mingli_mingli-net

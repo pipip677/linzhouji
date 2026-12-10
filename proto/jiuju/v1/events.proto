@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package jiuju.v1;
+
+option go_package = "github.com/pipip677/shenmu-jiuju/gen/jiujuv1;jiujuv1";
+
+// WebSocket 事件契约。v1 实际传输用 JSON，字段名与 proto camelCase 一致，
+// 后续可直接切换 protobuf 编解码而不改业务代码。
+
+// 客户端 → 服务端
+message ClientEvent {
+  oneof payload {
+    SubscribeRoom subscribe_room = 1;
+    Heartbeat heartbeat = 2;
+  }
+}
+
+message SubscribeRoom {
+  string room_code = 1;
+  // 拉到快照里的版本号，服务端可做增量确认，暂只记录。
+  int64 snapshot_version = 2;
+}
+
+message Heartbeat {}
+
+// 服务端 → 客户端
+message ServerEvent {
+  string type = 1;        // 事件类型见下，定义在各模块注册时声明
+  string room_code = 2;
+  int64 version = 3;      // 房间版本号；客户端检测跳跃 → 重新拉快照
+  int64 ts = 4;
+  bytes payload_json = 5; // 具体事件内容，按 type 结合 proto 解析
+}
+
+// 事件类型常量（写代码时用枚举思想，传输为字符串）：
+//
+// 平台层：
+//   member_joined     有人进房，payload = RoomMember
+//   member_left       有人退房，payload = {user_id}
+//   role_changed      管理员任命/撤销，payload = UpdateRoleRequest
+//   settings_changed  房间设置变更，payload = RoomSettings
+//   room_closed       关房，payload = {by}
+//
+// 喝酒模块：
+//   drink_record_added   新记分流水，payload = DrinkRecord
+//   drink_record_revoked 流水撤销，payload = {record_id, by}
+//
+// 一致性约定：
+// 1. 任何写操作 = 事务写库 + 房间 version+1 + 同版本号广播事件
+// 2. 客户端发现收到的 version != 本地版本+1（跳跃/重复）→ 立即 GET 快照
+// 3. WS 只通知变化，不承载权威状态；事件丢失靠 30s 轮询兜底

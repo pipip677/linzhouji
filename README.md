@@ -1,0 +1,66 @@
+# 神木酒局 · shenmu-jiuju
+
+面向陕西榆林神木酒桌场景的微信小程序，模块化平台设计，首个模块是
+**喝酒记分**：扫码/房间号进房，全员可见分数，仅房主与管理员可改分，
+按神木习惯以「个」记分（默认 20 个 = 1 瓶），支持欠账、统计卡片与操作日志。
+
+> 状态：v0.1 骨架阶段。领域规则、协议契约与后端装配链路已落地，
+> HTTP 业务接口、WS 推送与 uni-app 前端按小步增量推进。
+
+## 技术选型
+
+| 层 | 选型 | 理由 |
+| --- | --- | --- |
+| 前端 | uni-app（Vue3 + TS） | 一套代码出微信小程序 + H5，扫码用原生能力，H5 降级手输房号 |
+| 后端 | Go 1.23，标准库 net/http | 单二进制、零框架负担，1.22+ 原生路由满足需求 |
+| 存储 | SQLite（WAL，纯 Go 驱动） | 单文件免运维，store 层收敛查询，后续可平滑换 PostgreSQL |
+| 实时 | WebSocket + HTTP 快照对账 | WS 只推事件，真相在 HTTP，丢消息可自愈 |
+| 身份 | 微信 openid + 自签 JWT | 换设备认人，权限/日志可追溯 |
+| 部署 | docker + 现有 nginx，测试期 mingli.bond | 复用证书与 mingli-net，零新增 DNS |
+
+## 目录
+
+```
+shenmu-jiuju/
+├── proto/jiuju/v1/          # 协议契约（平台层/喝酒模块/WS 事件），唯一事实源
+├── docs/
+│   ├── DOMAIN-DRINK.md      # 神木喝酒记分领域规则（业务唯一来源）
+│   ├── ARCHITECTURE.md      # 架构、模块预留机制、实时同步设计
+│   ├── API.md               # HTTP/WS 接口与错误码
+│   └── DEPLOY.md            # 测试期 mingli.bond 部署
+├── backend/
+│   ├── cmd/jiuju/           # 入口：装配，不含业务
+│   ├── internal/
+│   │   ├── platform/        # 房间号等平台基础能力
+│   │   ├── modules/         # 模块接口 + drink 喝酒记分（首个模块）
+│   │   ├── storage/         # SQLite 与迁移编排
+│   │   ├── auth/ realtime/ config/ apperr/
+│   └── deploy/              # Dockerfile、compose、nginx 片段
+└── frontend/                # uni-app 工程规划（初始化命令见该目录 README）
+```
+
+## 模块预留怎么落地
+
+- 后端：新模块实现 `internal/modules/module.go` 的 Module 接口，
+  在 main 的模块清单加一行，自带建表迁移与路由，平台代码零改动
+- 前端：首页模块广场由 `GET /v1/modules` 驱动，服务端不下发的模块不展示
+- 房间是平台层通用容器，业务模块通过 room_id 挂数据，不跨模块读表
+
+## 本地开发
+
+```bash
+cd backend
+cp .env.example .env        # 填 JIUJU_JWT_SECRET
+make check                  # vet + 单测（CI 同款）
+make run                    # 本地起服务，默认 :8090
+curl localhost:8090/healthz
+```
+
+## 已落地 / 下一步
+
+- [x] 领域规则与瓶/个/欠账纯函数（含单测）、房间码生成器（含单测）
+- [x] proto 契约、HTTP/WS 接口文档、模块扩展接口
+- [x] SQLite 迁移编排、模块注册装配、健康检查、模块广场接口
+- [ ] 微信登录与 JWT、房间/成员 HTTP 接口与权限矩阵
+- [ ] drink 记分 service/store/handler、WS Hub 与版本号对账
+- [ ] uni-app 前端工程初始化与端到端验收场景

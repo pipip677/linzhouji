@@ -1,0 +1,30 @@
+# 神木酒局 nginx 位置片段：加入入口 ai-mingli-nginx 的 server block。
+# 测试期复用 mingli.bond 证书，零新增 DNS；正式期可整体迁到独立 server_name。
+
+# WebSocket：必须透传 Upgrade/Connection，否则握手后立即断开
+location /jiuju/ws {
+    proxy_pass http://shenmu-jiuju-api:8090/ws;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;   # 长连接保活，超时由应用层 ping 维持
+}
+
+# HTTP API
+location /jiuju/api/ {
+    proxy_pass http://shenmu-jiuju-api:8090/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+# H5 静态资源（uni-app H5 构建产物，另起静态容器或并入 custom-audio-static）
+location /jiuju/ {
+    proxy_pass http://shenmu-jiuju-web:80/;
+    proxy_set_header Host $host;
+}

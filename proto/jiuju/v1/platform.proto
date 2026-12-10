@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package jiuju.v1;
+
+option go_package = "github.com/pipip677/shenmu-jiuju/gen/jiujuv1;jiujuv1";
+
+// 平台基础能力：认证、用户、房间、成员。
+// v1 传输层使用 JSON（字段名按 proto camelCase 映射），proto 作为唯一契约源。
+
+// ---------- 认证 ----------
+
+message WxLoginRequest {
+  // wx.login() 拿到的临时 code，服务端换 openid。
+  string code = 1;
+  // 首次登录时的昵称/头像（微信收紧后由用户自填），可选。
+  string nickname = 2;
+  string avatar_url = 3;
+}
+
+message WxLoginResponse {
+  string token = 1;       // 自家 JWT
+  User user = 2;
+  bool is_new_user = 3;
+}
+
+message User {
+  int64 id = 1;
+  string nickname = 2;
+  string avatar_url = 3;
+  // openid 不下发给客户端，服务端内部使用。
+  int64 created_at = 10;
+}
+
+// ---------- 模块广场（模块预留的对外契约）----------
+
+message ModuleInfo {
+  string id = 1;          // 如 "drink"
+  string name = 2;        // 展示名，如「喝酒记分」
+  string version = 3;     // 语义化版本
+  bool enabled = 4;       // 服务端开关，false 时前端显示「敬请期待」
+  string entry_path = 5;  // 前端路由
+  int32 sort = 6;
+}
+
+message ListModulesResponse {
+  repeated ModuleInfo modules = 1;
+}
+
+// ---------- 房间 ----------
+
+message RoomSettings {
+  int32 bottle_size = 1;    // 多少个=一瓶，默认 20
+  string unit_name = 2;     // 单位名，默认「个」
+  bool allow_debt = 3;      // 允许欠酒
+  int32 initial_score = 4;  // 成员初始余额
+  string title = 5;         // 房间标题
+}
+
+message CreateRoomRequest {
+  RoomSettings settings = 1;
+}
+
+message Room {
+  string code = 1;          // 6 位房间号
+  RoomSettings settings = 2;
+  int64 owner_user_id = 3;
+  string status = 4;        // active | closed
+  int64 version = 5;        // 房间版本号，每次写操作 +1
+  int64 created_at = 6;
+}
+
+message JoinRoomRequest {}
+
+message RoomMember {
+  int64 user_id = 1;
+  string nickname = 2;
+  string avatar_url = 3;
+  string role = 4;          // owner | admin | member
+  int64 joined_at = 5;
+}
+
+message UpdateRoleRequest {
+  int64 target_user_id = 1;
+  string role = 2;          // 仅允许 admin | member 互转
+}
+
+message UpdateSettingsRequest {
+  RoomSettings settings = 1;
+}
+
+// ---------- 审计日志 ----------
+
+message AuditLog {
+  int64 id = 1;
+  int64 actor_user_id = 2;
+  string actor_nickname = 3;
+  string action = 4;        // settings_changed | role_changed | member_kicked | room_closed
+  string detail_json = 5;   // 变更细节
+  int64 created_at = 6;
+}
+
+message ListAuditLogsRequest {
+  string room_code = 1;
+  int64 cursor = 2;         // 游标分页，首次传 0
+  int32 limit = 3;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLog logs = 1;
+  int64 next_cursor = 2;    // 0 表示没有更多
+}

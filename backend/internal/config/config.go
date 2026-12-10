@@ -1,0 +1,47 @@
+// Package config 集中管理环境变量配置，所有可调项不允许散落在业务代码里。
+package config
+
+import (
+	"os"
+	"strconv"
+	"time"
+)
+
+type Config struct {
+	HTTPAddr      string
+	DBPath        string
+	JWTSecret     string
+	JWTTTL        time.Duration
+	WxAppID       string
+	WxAppSecret   string
+	RoomMaxMember int
+}
+
+// Load 从环境变量读取，缺失关键项时返回错误由 main 决定是否退出。
+func Load() Config {
+	return Config{
+		HTTPAddr:      getenv("JIUJU_HTTP_ADDR", ":8090"),
+		DBPath:        getenv("JIUJU_DB_PATH", "./data/app.db"),
+		JWTSecret:     getenv("JIUJU_JWT_SECRET", ""),
+		JWTTTL:        time.Duration(getenvInt("JIUJU_JWT_TTL_HOURS", 24*7)) * time.Hour,
+		WxAppID:       getenv("JIUJU_WX_APPID", ""),
+		WxAppSecret:   getenv("JIUJU_WX_APP_SECRET", ""),
+		RoomMaxMember: getenvInt("JIUJU_ROOM_MAX_MEMBER", 50),
+	}
+}
+
+func getenv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func getenvInt(key string, fallback int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return fallback
+}

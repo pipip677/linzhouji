@@ -1,0 +1,91 @@
+# HTTP / WS 接口契约（v1）
+
+- Base URL（测试期）：`https://mingli.bond/jiuju/api/v1`
+- 认证：除 `wx-login` 外全部带 `Authorization: Bearer <JWT>`
+- 编码：JSON，时间一律 Unix 秒（int64），错误信封统一
+  `{"error":{"code":"FORBIDDEN","message":"仅房主可操作"}}`
+- 协议消息结构以 `proto/jiuju/v1/*.proto` 为唯一契约源，本文定义路由映射
+
+## 1. 认证与模块
+
+| 方法 | 路径 | 说明 | 请求体 | 响应 |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/wx-login` | code 换 token | `WxLoginRequest` | `WxLoginResponse` |
+| GET | `/modules` | 模块广场（预留机制） | — | `ListModulesResponse` |
+| GET | `/healthz` `/readyz` | 存活/就绪（免认证） | — | 纯文本 |
+
+## 2. 房间（platform 层）
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/rooms` | 登录用户 | 开房，body=`CreateRoomRequest`，创建者自动 owner，返回 `RoomSnapshot` |
+| GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`（进房/重连对账） |
+| POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomMember` |
+| POST | `/rooms/{code}/leave` | 成员 | 退房；owner 退房触发关房 |
+| PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` |
+| PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` |
+| DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） |
+| POST | `/rooms/{code}/close` | owner | 关房归档 |
+| GET | `/rooms/{code}/audit-logs?cursor=&limit=` | 成员 | 审计日志游标分页 |
+
+## 3. 喝酒记分模块（drink）
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/rooms/{code}/drink/records?cursor=&limit=` | 成员 | 流水分页（最新在前） |
+| POST | `/rooms/{code}/drink/records` | owner/admin | 记分，body=`CreateDrinkRecordRequest` |
+| POST | `/rooms/{code}/drink/records/{id}/revoke` | owner/admin | 撤销（软删+审计），body=`RevokeDrinkRecordRequest` |
+
+记分校验规则（服务端强制）：
+
+1. `delta != 0`，绝对值 ≤ 100（防误触/刷接口）
+2. `allow_debt=false` 时，写入后目标余额必须 ≥ 0，否则返回 `DEBT_NOT_ALLOWED`
+3. 目标用户必须是本房间成员，否则 `MEMBER_NOT_FOUND`
+4. 写成功 → 房间 version+1 → 广播 `drink_record_added`
+
+## 4. WebSocket
+
+- 握手：`wss://mingli.bond/jiuju/ws?token=<JWT>`，nginx 需透传
+  `Upgrade/Connection` 头
+- 鉴权失败：HTTP 401 拒绝升级；鉴权通过后进入事件循环
+
+客户端上行（`ClientEvent` JSON）：
+
+```json
+{ "subscribeRoom": { "roomCode": "ABC234", "snapshotVersion": 12 } }
+{ "heartbeat": {} }
+```
+
+服务端下行（`ServerEvent` JSON）：
+
+```json
+{ "type": "drink_record_added", "roomCode": "ABC234",
+  "version": 13, "ts": 1796810000,
+  "payloadJson": { "...": "DrinkRecord 字段" } }
+```
+
+连接约定：
+
+- 一个连接可订阅多个房间（多次 subscribe），退房/关房自动退订
+- 服务端 25s 发一次 ping，客户端 30s 无消息发 heartbeat；连续失败由客户端重连
+- 收到事件先比对 `version`：不连续立即 `GET /rooms/{code}` 全量对账
+
+## 5. 错误码表（apperr）
+
+| code | HTTP | 触发场景 |
+| --- | --- | --- |
+| `UNAUTHORIZED` | 401 | 缺/坏 token，WS 握手失败 |
+| `FORBIDDEN` | 403 | 角色不足、admin 越权管 admin |
+| `ROOM_NOT_FOUND` | 404 | 房间号不存在或已关房 |
+| `MEMBER_NOT_FOUND` | 404 | 记分目标不在房间 |
+| `DEBT_NOT_ALLOWED` | 422 | 关欠账后试图打成负余额 |
+| `INVALID_DELTA` | 422 | delta 为 0 或超范围 |
+| `ROOM_FULL` | 422 | 成员上限（v1 限 50 人） |
+| `RATE_LIMITED` | 429 | 单用户写操作限流（10 次/秒） |
+| `INTERNAL` | 500 | 未预期错误，带 request_id |
+
+## 6. 版本与兼容
+
+- URL 带 `/v1`，破坏性变更走 `/v2` 并行；字段只增不删，废弃字段保留一个版本周期
+- proto 与 JSON 字段同名（camelCase），客户端 TS 类型由契约文档手写维护，
+  规模上来后接 buf 自动生成

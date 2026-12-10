@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package jiuju.v1;
+
+option go_package = "github.com/pipip677/shenmu-jiuju/gen/jiujuv1;jiujuv1";
+
+// 喝酒记分模块（第一个业务模块）。规则见 docs/DOMAIN-DRINK.md。
+
+// 瓶/个换算结果（领域纯函数的对外结构，前后端共用同一语义）。
+message BottleUnits {
+  int64 bottles = 1;  // 瓶数（含方向，欠账为负或由 debt 字段表达）
+  int64 units = 2;    // 零头个数 [0, bottle_size)
+  bool in_debt = 3;   // 是否欠账
+}
+
+message DrinkRecord {
+  int64 id = 1;
+  string room_code = 2;
+  int64 target_user_id = 3;
+  string target_nickname = 4;
+  int32 delta = 5;             // 变化量（个），正=喝，负=冲减
+  int64 operator_user_id = 6;
+  string operator_nickname = 7;
+  string remark = 8;
+  bool revoked = 9;
+  int64 created_at = 10;
+}
+
+message CreateDrinkRecordRequest {
+  string room_code = 1;
+  int64 target_user_id = 2;
+  int32 delta = 3;             // 非零；范围与欠账规则由 service 校验
+  string remark = 4;
+}
+
+message RevokeDrinkRecordRequest {
+  string room_code = 1;
+  int64 record_id = 2;
+}
+
+// 成员记分汇总（快照接口里的行）。
+message MemberScore {
+  int64 user_id = 1;
+  string nickname = 2;
+  string avatar_url = 3;
+  string role = 4;
+  int64 balance = 5;           // 当前余额（个，可为负）
+  int64 drunk_total = 6;       // 累计喝了多少个（正向流水和，排名口径）
+  BottleUnits display = 7;     // 余额的瓶/个展示
+}
+
+message MemberScoreView {
+  repeated MemberScore members = 1;
+  // 统计卡片：喝酒最多 / 欠得最多 / 酒王 / 总瓶数。
+  repeated RankCard rank_cards = 2;
+}
+
+message RankCard {
+  string kind = 1;             // drunk_most | debt_most | top_balance | total_bottles
+  string title = 2;
+  int64 user_id = 3;           // total_bottles 时为 0
+  string nickname = 4;
+  string value_text = 5;       // 预格式化文案，前端直接展示
+}
+
+// 房间全量快照（进房 GET 的响应，WS 对账的基准）。
+message RoomSnapshot {
+  Room room = 1;
+  repeated RoomMember members = 2;
+  MemberScoreView score_view = 3;
+  repeated DrinkRecord records = 4;      // 最新一页流水
+  int64 record_next_cursor = 5;
+  repeated AuditLog audit_logs = 6;      // 最新一页审计
+}
