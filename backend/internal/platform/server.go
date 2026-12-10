@@ -24,6 +24,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /v1/rooms/{code}", s.handleSnapshot())
 	mux.Handle("POST /v1/rooms/{code}/join", s.handleJoin())
 	mux.Handle("POST /v1/rooms/{code}/leave", s.handleLeave())
+	mux.Handle("GET /v1/rooms/{code}/qrcode", s.handleQRCode())
 }
 
 type createRoomRequest struct {
@@ -108,9 +109,31 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		apperr.Write(w, apperr.ErrForbidden)
 	case errors.Is(err, ErrRoomFull):
 		apperr.Write(w, apperr.ErrRoomFull)
+	case errors.Is(err, ErrQRUnavailable):
+		apperr.Write(w, &apperr.Error{Code: "QR_UNAVAILABLE", Message: "小程序码服务未配置"})
 	default:
 		apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: err.Error()})
 	}
+}
+
+func (s *Server) handleQRCode() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		user := auth.MustCurrentUser(req.Context())
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "房间号格式非法"})
+			return
+		}
+		img, err := s.svc.RoomQRCode(req.Context(), code, user.ID)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		// 微信 getwxacodeunlimit 固定返回 JPEG。
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+		_, _ = w.Write(img)
+	})
 }
 
 func decodeBody(w http.ResponseWriter, req *http.Request, dst any) error {

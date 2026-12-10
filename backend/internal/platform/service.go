@@ -6,15 +6,24 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sync"
 	"time"
 )
 
+// ErrQRUnavailable 未配置微信小程序凭证，无法生成小程序码。
+var ErrQRUnavailable = errors.New("小程序码服务未配置")
+
 // Service 房间生命周期用例层。角色校验在本层完成，server 只做协议转换。
 type Service struct {
-	store       *Store
-	maxMembers  int
-	randReader  io.Reader
-	now         func() int64
+	store      *Store
+	maxMembers int
+	randReader io.Reader
+	now        func() int64
+
+	qr     WxacodeClient // 可选：未配置微信凭证时为 nil
+	qrPage string
+	// 房号 → 小程序码字节，房间设置不变，码可长期复用。
+	qrCache sync.Map
 }
 
 func NewService(store *Store, maxMembers int) *Service {
@@ -29,6 +38,36 @@ func NewService(store *Store, maxMembers int) *Service {
 // withClock/withRand 仅供测试替换。
 func (s *Service) withClock(now func() int64) *Service { s.now = now; return s }
 func (s *Service) withRand(r io.Reader) *Service       { s.randReader = r; return s }
+
+// WithWxacode 注入小程序码 client 与进房页路径，由统一入口装配。
+func (s *Service) WithWxacode(client WxacodeClient, joinPage string) *Service {
+	s.qr = client
+	s.qrPage = joinPage
+	return s
+}
+
+// RoomQRCode 生成房间小程序码（JPEG），仅房间成员可请求，结果按房号缓存。
+func (s *Service) RoomQRCode(ctx context.Context, code string, userID int64) ([]byte, error) {
+	if s.qr == nil {
+		return nil, ErrQRUnavailable
+	}
+	row, err := s.store.GetActiveRoom(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.store.GetMemberRoleTx(ctx, s.store.db, row.id, userID); err != nil {
+		return nil, err
+	}
+	if cached, ok := s.qrCache.Load(code); ok {
+		return cached.([]byte), nil
+	}
+	img, err := s.qr.GetUnlimited(ctx, "room="+code, s.qrPage)
+	if err != nil {
+		return nil, err
+	}
+	s.qrCache.Store(code, img)
+	return img, nil
+}
 
 // Snapshot 房间快照（drink 数据由后续模块在自己的用例里补充）。
 type Snapshot struct {

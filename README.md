@@ -75,6 +75,7 @@ curl localhost:8090/healthz
 - [x] 完整开发流程规定：[WORKFLOW.md](docs/WORKFLOW.md)（拉分支→测试→PR→Squash 合并）
 - [x] 微信登录与 JWT（code2session、HS256 自签 token、鉴权中间件、dev-login 测试通道、`/v1/me`）
 - [x] 房间生命周期（开房/进房幂等/快照/退房/房主退房关房、房号重试、审计与版本号）
+- [x] 扫码进房（getwxacodeunlimit 小程序码生成/缓存、scene 解析、token 续期、503 降级）
 - [ ] 房间管理接口（设置变更、管理员任命、踢人、审计日志分页）与权限矩阵
 - [ ] drink 记分 service/store/server、WS Hub 与版本号对账
 - [ ] uni-app 前端工程初始化与端到端验收场景
