@@ -1,0 +1,376 @@
+package mahjong
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/pipip677/linzhouji/internal/auth"
+	"github.com/pipip677/linzhouji/internal/modules"
+	"github.com/pipip677/linzhouji/internal/storage"
+)
+
+// stubUsers 内存用户资料提供者。
+type stubUsers struct {
+	users map[int64]UserInfo
+}
+
+func (s *stubUsers) MahjongUser(_ context.Context, id int64) (UserInfo, error) {
+	if u, ok := s.users[id]; ok {
+		return u, nil
+	}
+	return UserInfo{}, errors.New("用户不存在")
+}
+
+type fixture struct {
+	svc     *Service
+	authSvc *auth.Service
+	users   map[int64]auth.User
+	prov    *stubUsers
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	ctx := context.Background()
+	db, err := storage.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	authSvc := auth.NewService(auth.NewStore(db), &stubWx{}, "secret", 0, true)
+	prov := &stubUsers{users: map[int64]UserInfo{}}
+
+	mod := New(db, prov)
+	if err := storage.Migrate(ctx, db, []modules.Module{mod}); err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{
+		svc:     mod.svc,
+		authSvc: authSvc,
+		users:   map[int64]auth.User{},
+		prov:    prov,
+	}
+}
+
+type stubWx struct{}
+
+func (stubWx) Code2Session(context.Context, string) (auth.WxSession, error) {
+	return auth.WxSession{OpenID: "mj-openid"}, nil
+}
+
+// login 注册一个 dev 用户并同步到 mahjong 用户表。
+func (f *fixture) login(t *testing.T, nickname string) UserInfo {
+	t.Helper()
+	u, err := f.authSvc.DevLogin(context.Background(), nickname)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := UserInfo{ID: u.User.ID, Nickname: u.User.Nickname, Avatar: ""}
+	f.prov.users[info.ID] = info
+	f.users[info.ID] = u.User
+	return info
+}
+
+func TestCreateAndJoin(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	guest := f.login(t, "牌友")
+
+	room, err := f.svc.CreateRoom(ctx, host, 4, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(room.Code) != CodeLength {
+		t.Fatalf("房号应为 4 位，实际 %s", room.Code)
+	}
+	if room.Status != StatusWaiting || len(room.Players) != 1 {
+		t.Fatalf("开房状态异常: %+v", room)
+	}
+
+	// 进房。
+	joined, err := f.svc.Join(ctx, room.Code, guest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(joined.Players) != 2 {
+		t.Fatalf("进房后应有 2 人，实际 %d", len(joined.Players))
+	}
+	// 重复进房幂等。
+	again, err := f.svc.Join(ctx, room.Code, guest)
+	if err != nil || len(again.Players) != 2 {
+		t.Fatalf("重复进房应幂等，实际 err=%v 人数=%d", err, len(again.Players))
+	}
+}
+
+func TestJoinRoomFull(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	room, err := f.svc.CreateRoom(ctx, host, 2, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Join(ctx, room.Code, f.login(t, "乙")); err != nil {
+		t.Fatal(err)
+	}
+	third := f.login(t, "丙")
+	if _, err := f.svc.Join(ctx, room.Code, third); !errors.Is(err, ErrRoomFull) {
+		t.Fatalf("满员应报 ErrRoomFull，实际 %v", err)
+	}
+}
+
+func TestStartRequiresHostAndTwoPlayers(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	guest := f.login(t, "牌友")
+	room, _ := f.svc.CreateRoom(ctx, host, 4, 100)
+
+	// 单人不能开局。
+	if _, err := f.svc.Start(ctx, room.Code, host.ID); !errors.Is(err, ErrNeedTwoPlayers) {
+		t.Fatalf("单人开局应拒绝，实际 %v", err)
+	}
+	if _, err := f.svc.Join(ctx, room.Code, guest); err != nil {
+		t.Fatal(err)
+	}
+	// 非房主不能开局。
+	if _, err := f.svc.Start(ctx, room.Code, guest.ID); !errors.Is(err, ErrHostOnly) {
+		t.Fatalf("非房主开局应拒绝，实际 %v", err)
+	}
+	started, err := f.svc.Start(ctx, room.Code, host.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Status != StatusPlaying {
+		t.Fatalf("开局后状态应为 playing，实际 %s", started.Status)
+	}
+	// 重复开局。
+	if _, err := f.svc.Start(ctx, room.Code, host.ID); !errors.Is(err, ErrAlreadyStarted) {
+		t.Fatalf("重复开局应拒绝，实际 %v", err)
+	}
+}
+
+// startGame 开房+两人进房+开局，返回房间与两个玩家。
+func (f *fixture) startGame(t *testing.T) (*Room, UserInfo, UserInfo) {
+	t.Helper()
+	ctx := context.Background()
+	host := f.login(t, "房主")
+	guest := f.login(t, "牌友")
+	room, _ := f.svc.CreateRoom(ctx, host, 4, 100)
+	_, _ = f.svc.Join(ctx, room.Code, guest)
+	room, err := f.svc.Start(ctx, room.Code, host.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return room, host, guest
+}
+
+func TestGiveTransfersScore(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+
+	updated, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.Amount != 30 || tr.FromUserID != host.ID {
+		t.Fatalf("流水异常: %+v", tr)
+	}
+	var hostScore, guestScore int64
+	for _, p := range updated.Players {
+		switch p.UserID {
+		case host.ID:
+			hostScore = p.Score
+		case guest.ID:
+			guestScore = p.Score
+		}
+	}
+	if hostScore != 70 || guestScore != 130 {
+		t.Fatalf("转分后分数错误: 房主=%d 牌友=%d", hostScore, guestScore)
+	}
+
+	// 自转/非法金额。
+	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, host.ID, 10, ""); !errors.Is(err, ErrSelfTransfer) {
+		t.Fatalf("自转应拒绝，实际 %v", err)
+	}
+	for _, bad := range []int64{0, -5, MaxGiveAmount + 1} {
+		if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, bad, ""); !errors.Is(err, ErrAmountRange) {
+			t.Fatalf("amount=%d 应拒绝，实际 %v", bad, err)
+		}
+	}
+}
+
+func TestReverseByPayee(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+	_, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 非原收款人（房主=付款人）不能冲正。
+	if _, err := f.svc.Reverse(ctx, room.Code, host.ID, tr.ID); !errors.Is(err, ErrOnlyPayeeReverse) {
+		t.Fatalf("付款人冲正应拒绝，实际 %v", err)
+	}
+	// 原收款人冲正，分数回滚。
+	rev, err := f.svc.Reverse(ctx, room.Code, guest.ID, tr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range rev.Players {
+		if p.Score != 100 {
+			t.Fatalf("冲正后应回到起始分，玩家 %d 实际 %d", p.UserID, p.Score)
+		}
+	}
+	// 重复冲正。
+	if _, err := f.svc.Reverse(ctx, room.Code, guest.ID, tr.ID); err == nil {
+		t.Fatal("重复冲正应失败")
+	}
+}
+
+func TestSettlementFlow(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+	// 房主 -30，牌友 +30。
+	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal); err != nil {
+		t.Fatal(err)
+	}
+
+	// 非房主不能发起结算。
+	if _, err := f.svc.RequestSettle(ctx, room.Code, guest.ID); !errors.Is(err, ErrHostOnly) {
+		t.Fatalf("非房主发起结算应拒绝，实际 %v", err)
+	}
+	pending, err := f.svc.RequestSettle(ctx, room.Code, host.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = pending
+	// 待确认期间转分被冻结。
+	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 5, ""); !errors.Is(err, ErrSettling) {
+		t.Fatalf("结算确认中应冻结转分，实际 %v", err)
+	}
+	// 房主不能自己确认。
+	if _, _, err := f.svc.ConfirmSettle(ctx, room.Code, host.ID); !errors.Is(err, ErrNeedOtherConfirm) {
+		t.Fatalf("房主自确认应拒绝，实际 %v", err)
+	}
+	// 牌友确认 → 结算。
+	settled, st, err := f.svc.ConfirmSettle(ctx, room.Code, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settled.Status != StatusSettled || st.NetSum != 0 {
+		t.Fatalf("结算异常: status=%s netSum=%d", settled.Status, st.NetSum)
+	}
+	if len(st.Pairs) != 1 || st.Pairs[0].Points != 30 {
+		t.Fatalf("转账配对错误: %+v", st.Pairs)
+	}
+}
+
+func TestCancelSettlement(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+	if _, err := f.svc.RequestSettle(ctx, room.Code, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, err := f.svc.CancelSettle(ctx, room.Code, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 撤回后可继续转分。
+	if _, _, err := f.svc.Give(ctx, cancelled.Code, host.ID, guest.ID, 10, ""); err != nil {
+		t.Fatalf("撤回后应能转分，实际 %v", err)
+	}
+	// 无待确认时撤回报错。
+	if _, err := f.svc.CancelSettle(ctx, room.Code, guest.ID); !errors.Is(err, ErrNoPending) {
+		t.Fatalf("无待确认撤回应报错，实际 %v", err)
+	}
+}
+
+func TestKickAndRestart(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	room, _ := f.svc.CreateRoom(ctx, host, 4, 100)
+	guest := f.login(t, "牌友")
+	if _, err := f.svc.Join(ctx, room.Code, guest); err != nil {
+		t.Fatal(err)
+	}
+	// 未参与给分可踢。
+	kicked, err := f.svc.Kick(ctx, room.Code, host.ID, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kicked.Players) != 1 {
+		t.Fatalf("踢人后应剩 1 人，实际 %d", len(kicked.Players))
+	}
+	// 非房主踢人拒绝。
+	if _, err := f.svc.Kick(ctx, room.Code, guest.ID, host.ID); !errors.Is(err, ErrHostOnly) {
+		t.Fatalf("非房主踢人应拒绝，实际 %v", err)
+	}
+
+	// 再来一局：重新开局给分后 restart，分数与流水重置。
+	_, _ = f.svc.Join(ctx, room.Code, guest)
+	playing, _ := f.svc.Start(ctx, room.Code, host.ID)
+	if _, _, err := f.svc.Give(ctx, playing.Code, host.ID, guest.ID, 20, ""); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := f.svc.Restart(ctx, room.Code, host.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range restarted.Players {
+		if p.Score != 100 {
+			t.Fatalf("再来一局后分数应重置，玩家 %d 实际 %d", p.UserID, p.Score)
+		}
+	}
+	records, _, err := f.svc.ListRecords(ctx, room.Code, host.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("再来一局应清空流水，实际 %d 条", len(records))
+	}
+}
+
+func TestLeaveRules(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	room, _ := f.svc.CreateRoom(ctx, host, 4, 100)
+	guest := f.login(t, "牌友")
+	_, _ = f.svc.Join(ctx, room.Code, guest)
+
+	// waiting 态房主离开 → 房间结束。
+	if _, err := f.svc.Leave(ctx, room.Code, host.ID); err != nil {
+		t.Fatalf("waiting 态房主应能结束房间，实际 %v", err)
+	}
+	ended, err := f.svc.Get(ctx, room.Code, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ended.Status != StatusEnded {
+		t.Fatalf("房主离开后应 ended，实际 %s", ended.Status)
+	}
+}
+
+func TestLeaveDuringPlayingRequiresSettlement(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 10, ""); err != nil {
+		t.Fatal(err)
+	}
+	// 进行中有分数变动，成员不能直接退。
+	if _, err := f.svc.Leave(ctx, room.Code, guest.ID); !errors.Is(err, ErrPlayerHasScore) {
+		t.Fatalf("有分数时退房应要求先结算，实际 %v", err)
+	}
+	// 房主进行中也不能结束。
+	if _, err := f.svc.Leave(ctx, room.Code, host.ID); !errors.Is(err, ErrGameInProgress) {
+		t.Fatalf("进行中房主结束应拒绝，实际 %v", err)
+	}
+}

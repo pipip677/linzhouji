@@ -16,6 +16,7 @@ import (
 	"github.com/pipip677/linzhouji/internal/config"
 	"github.com/pipip677/linzhouji/internal/modules"
 	"github.com/pipip677/linzhouji/internal/modules/drink"
+	"github.com/pipip677/linzhouji/internal/modules/mahjong"
 	"github.com/pipip677/linzhouji/internal/platform"
 	"github.com/pipip677/linzhouji/internal/storage"
 )
@@ -38,14 +39,19 @@ func main() {
 	// platform 存储是业务模块访问房间/成员能力的统一防腐入口。
 	platformStore := platform.NewStore(db)
 
+	// 平台鉴权存储提前创建，供需要用户资料的模块（mahjong）做防腐适配。
+	authStore := auth.NewStore(db)
+
 	// 模块清单：新模块在此加一行即可，平台代码零改动。
-	mods := []modules.Module{drink.New(db, platformStore)}
+	mods := []modules.Module{
+		drink.New(db, platformStore),
+		mahjong.New(db, mahjongUserProvider{store: authStore}),
+	}
 	if err := storage.Migrate(ctx, db, mods); err != nil {
 		log.Fatalf("数据库迁移失败: %v", err)
 	}
 
 	// 平台鉴权层装配（store → service → server，依赖单向）。
-	authStore := auth.NewStore(db)
 	wxClient := auth.NewHTTPWxClient(cfg.WxAppID, cfg.WxAppSecret)
 	authSvc := auth.NewService(authStore, wxClient, cfg.JWTSecret, cfg.JWTTTL, cfg.DevLogin)
 	authSrv := auth.NewServer(authSvc)
