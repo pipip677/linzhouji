@@ -224,9 +224,7 @@ func (s *Service) Give(ctx context.Context, code string, fromID, toID int64, amo
 	if fromID == toID {
 		return nil, nil, ErrSelfTransfer
 	}
-	if typ != TransferDragon {
-		typ = TransferNormal
-	}
+	typ = NormalizeTransferType(typ)
 	var transferID int64
 	err := s.withTx(ctx, func(tx DBTX) error {
 		row, err := s.loadActiveTx(ctx, tx, code)
@@ -338,6 +336,20 @@ func (s *Service) UpdateStartScore(ctx context.Context, code string, hostID, sta
 		}
 		if err := s.assertNotSettling(row); err != nil {
 			return err
+		}
+		// 改起始分不能改变每个人的净输赢：未开局直接对齐新起始分，
+		// 进行中则给全桌同步加减差额（分数会变、净分不变，零和仍成立）。
+		switch Status(row.status) {
+		case StatusSettled:
+			return ErrRoundSettled
+		case StatusWaiting:
+			if err := s.store.SetAllScoresTx(ctx, tx, row.id, start); err != nil {
+				return err
+			}
+		default:
+			if err := s.store.ShiftScoresTx(ctx, tx, row.id, start-row.startScore); err != nil {
+				return err
+			}
 		}
 		return s.store.SetStartScoreTx(ctx, tx, row.id, start)
 	})

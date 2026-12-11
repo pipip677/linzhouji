@@ -1,4 +1,4 @@
-// 麻将模块全局响应式状态：当前身份 + 房间快照 + 特效/通知。
+// 麻将模块全局响应式状态：当前身份 + 房间快照 + 全屏特效/通知。
 // 身份来自统一 JWT（异步 ensureLogin），不再用本地随机 uid。
 import { reactive } from 'vue'
 import { getIdentity } from './api'
@@ -6,7 +6,11 @@ import type { MjIdentity, MjRoom } from './types'
 
 export type { MjIdentity, MjRoom } from './types'
 
-interface DragonEvent {
+// 带全屏特效的流水类型；normal 是普通给分（只弹到账确认）。
+export const EFFECT_TYPES = ['dragon', 'persimmon', 'bomb', 'wealth'] as const
+
+export interface EffectEvent {
+  type: string
   fromName: string
   amount: number
   ts: number
@@ -21,12 +25,12 @@ interface NoticeEvent {
 export const store = reactive<{
   me: MjIdentity | null
   room: MjRoom | null
-  dragon: DragonEvent | null
+  effect: EffectEvent | null
   notice: NoticeEvent | null
 }>({
   me: null,
   room: null,
-  dragon: null,
+  effect: null,
   notice: null,
 })
 
@@ -43,8 +47,8 @@ export function ensureMe(): Promise<MjIdentity> {
   return ready
 }
 
-export function playDragon(e: Omit<DragonEvent, 'ts'>): void {
-  store.dragon = { ...e, ts: Date.now() }
+export function playEffect(e: Omit<EffectEvent, 'ts'>): void {
+  store.effect = { ...e, ts: Date.now() }
 }
 
 export function pushNotice(e: {

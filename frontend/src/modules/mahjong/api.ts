@@ -15,6 +15,8 @@ import type {
 
 const BASE = '/mahjong'
 const ACTIVE_KEY = 'mj:active-room'
+// 开发期（H5）当前房间也按标签页隔离，配合 token 的同页签存储做多开联调
+const perTabActive = import.meta.env.DEV && typeof window !== 'undefined'
 
 // ---------- 后端 DTO（与 Go json tag 对齐）----------
 interface GoPlayer {
@@ -191,10 +193,16 @@ export async function getIdentity(): Promise<MjIdentity> {
 }
 
 export function getActiveRoomId(): string {
+  if (perTabActive) return window.sessionStorage.getItem(ACTIVE_KEY) || ''
   return uni.getStorageSync(ACTIVE_KEY) || ''
 }
 
 export function setActiveRoomId(code: string): void {
+  if (perTabActive) {
+    if (code) window.sessionStorage.setItem(ACTIVE_KEY, code)
+    else window.sessionStorage.removeItem(ACTIVE_KEY)
+    return
+  }
   if (code) uni.setStorageSync(ACTIVE_KEY, code)
   else uni.removeStorageSync(ACTIVE_KEY)
 }
@@ -218,24 +226,42 @@ export async function createRoom(opts: {
   capacity?: number
   startScore?: number
 }): Promise<{ room: MjRoom; player: MjPlayer }> {
-  await identity()
+  const me = await identity()
   const go = await http.post<GoRoom>(`${BASE}/rooms`, {
     capacity: opts.capacity ?? 4,
     startScore: opts.startScore ?? 100,
   })
-  const room = toRoom(go, [])
+  let room = toRoom(go, [])
+  room = await applyNickname(room, me, opts.nickname)
   setActiveRoomId(room.roomId)
-  const me = room.players[room.hostId]
-  return { room, player: me }
+  const player = room.players[me.playerId] ?? room.players[room.hostId]
+  return { room, player }
 }
 
 export async function joinRoom(opts: { roomId: string; nickname?: string }): Promise<{ room: MjRoom; player: MjPlayer }> {
-  await identity()
+  const me = await identity()
   const go = await http.post<GoRoom>(`${BASE}/rooms/${opts.roomId}/join`)
   const records = await fetchRecords(go.code)
-  const room = toRoom(go, records)
+  let room = toRoom(go, records)
+  const renamed = await applyNickname(room, me, opts.nickname)
+  // 改名接口只返回房间快照，流水沿用进房时拉到的列表
+  room = { ...renamed, records }
   setActiveRoomId(room.roomId)
-  return { room, player: room.players[go.hostUserId] }
+  return { room, player: room.players[me.playerId] }
+}
+
+// 首页输入的昵称写进本房间：后端 users 还没开放改名接口，
+// 但房间内改名（房主/本人）已支持，这里复用它，避免进房后全员都叫「酒友」。
+async function applyNickname(room: MjRoom, me: MjIdentity, raw?: string): Promise<MjRoom> {
+  const nickname = (raw || '').trim().slice(0, 8)
+  if (!nickname || nickname === me.nickname) return room
+  const renamed = await renamePlayer({
+    roomId: room.roomId,
+    operatorId: me.playerId,
+    playerId: me.playerId,
+    nickname,
+  })
+  return { ...room, players: renamed.players }
 }
 
 async function fetchRecords(code: string): Promise<MjRecord[]> {

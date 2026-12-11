@@ -60,10 +60,10 @@ type SettlementPair struct {
 
 // Settlement 结算结果。
 type Settlement struct {
-	StartScore int64             `json:"startScore"`
-	Items      []SettlementItem  `json:"items"`
+	StartScore int64            `json:"startScore"`
+	Items      []SettlementItem `json:"items"`
 	Pairs      []SettlementPair `json:"pairs"`
-	NetSum     int64             `json:"netSum"`
+	NetSum     int64            `json:"netSum"`
 }
 
 // NormalizeStartScore 校验并归一化起始分，零值取默认。
@@ -97,6 +97,16 @@ func ValidateGiveAmount(amount int64) error {
 		return ErrAmountRange
 	}
 	return nil
+}
+
+// NormalizeTransferType 只接受已知的特效类型，其余一律按普通给分处理。
+func NormalizeTransferType(t string) string {
+	switch t {
+	case TransferDragon, TransferPersimmon, TransferBomb, TransferWealth:
+		return t
+	default:
+		return TransferNormal
+	}
 }
 
 // GenerateCode 生成 4 位房号；exists 用于查重，返回 true 表示房号已占用。

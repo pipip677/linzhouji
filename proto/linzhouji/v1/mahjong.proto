@@ -33,7 +33,7 @@ message MahjongTransfer {
   int64 from_user_id = 2;
   int64 to_user_id = 3;
   int64 amount = 4;
-  string type = 5;          // normal | dragon
+  string type = 5;          // normal | dragon | persimmon | bomb | wealth（后四者为全屏特效）
   int64 reverse_of_id = 6;  // 冲正关联的原流水 id，0 表示非冲正
   int64 created_at = 7;
 }

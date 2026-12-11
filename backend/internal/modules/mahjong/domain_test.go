@@ -50,6 +50,19 @@ func TestValidateGiveAmount(t *testing.T) {
 	}
 }
 
+func TestNormalizeTransferType(t *testing.T) {
+	for _, ok := range []string{TransferDragon, TransferPersimmon, TransferBomb, TransferWealth} {
+		if got := NormalizeTransferType(ok); got != ok {
+			t.Errorf("%s 应保留，实际 %s", ok, got)
+		}
+	}
+	for _, bad := range []string{"", "normal", "unknown", "DRAGON"} {
+		if got := NormalizeTransferType(bad); got != TransferNormal {
+			t.Errorf("%q 应回落为 normal，实际 %s", bad, got)
+		}
+	}
+}
+
 func TestGenerateCode(t *testing.T) {
 	// 固定随机源 → 确定性房号。
 	code, err := GenerateCode(bytes.NewReader([]byte{0, 0, 0, 0}), nil)
