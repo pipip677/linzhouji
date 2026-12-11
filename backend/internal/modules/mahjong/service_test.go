@@ -374,3 +374,107 @@ func TestLeaveDuringPlayingRequiresSettlement(t *testing.T) {
 		t.Fatalf("进行中房主结束应拒绝，实际 %v", err)
 	}
 }
+
+// 进行中改起始分：全桌分数同步加减差额，净输赢不变，零和仍成立。
+func TestUpdateStartScoreKeepsNet(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+
+	// 房主给牌友 30：房主 70（净 -30），牌友 130（净 +30）。
+	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal); err != nil {
+		t.Fatal(err)
+	}
+
+	// 起始分 100 → 200：每人 +100，当前分变了但净分不变。
+	updated, err := f.svc.UpdateStartScore(ctx, room.Code, host.ID, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.StartScore != 200 {
+		t.Fatalf("起始分应为 200，实际 %d", updated.StartScore)
+	}
+	scores := map[int64]int64{}
+	for _, p := range updated.Players {
+		scores[p.UserID] = p.Score
+	}
+	if scores[host.ID] != 170 || scores[guest.ID] != 230 {
+		t.Fatalf("改起始分后分数错误: 房主=%d 牌友=%d", scores[host.ID], scores[guest.ID])
+	}
+	if scores[host.ID]-updated.StartScore != -30 || scores[guest.ID]-updated.StartScore != 30 {
+		t.Fatalf("净分应保持不变: 房主净=%d 牌友净=%d", scores[host.ID]-updated.StartScore, scores[guest.ID]-updated.StartScore)
+	}
+	var sum int64
+	for _, s := range scores {
+		sum += s
+	}
+	if sum != int64(len(scores))*updated.StartScore {
+		t.Fatalf("改起始分后零和被破坏: 总分=%d", sum)
+	}
+}
+
+// 未开局改起始分：所有人分数直接对齐新起始分。
+func TestUpdateStartScoreBeforeStart(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	room, err := f.svc.CreateRoom(ctx, host, 4, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest := f.login(t, "牌友")
+	if _, err := f.svc.Join(ctx, room.Code, guest); err != nil {
+		t.Fatal(err)
+	}
+
+	updated, err := f.svc.UpdateStartScore(ctx, room.Code, host.ID, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.StartScore != 50 {
+		t.Fatalf("起始分应为 50，实际 %d", updated.StartScore)
+	}
+	for _, p := range updated.Players {
+		if p.Score != 50 {
+			t.Fatalf("%s 的分数应对齐到 50，实际 %d", p.Nickname, p.Score)
+		}
+	}
+}
+
+// 给分可以带特效类型，未知类型回落 normal。
+func TestGiveWithEffectTypes(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+
+	_, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 10, TransferPersimmon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.Type != TransferPersimmon {
+		t.Fatalf("特效类型应保留 persimmon，实际 %s", tr.Type)
+	}
+	_, tr2, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 5, "unknown-effect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr2.Type != TransferNormal {
+		t.Fatalf("未知特效应回落 normal，实际 %s", tr2.Type)
+	}
+}
+
+// 已结算后不允许再改起始分，避免结算单与房间数据对不上。
+func TestUpdateStartScoreAfterSettleRejected(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+	if _, err := f.svc.RequestSettle(ctx, room.Code, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.ConfirmSettle(ctx, room.Code, guest.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.UpdateStartScore(ctx, room.Code, host.ID, 200); !errors.Is(err, ErrRoundSettled) {
+		t.Fatalf("已结算改起始分应拒绝，实际 %v", err)
+	}
+}

@@ -135,6 +135,28 @@ func TestHTTPCreateAndGive(t *testing.T) {
 	}
 }
 
+func TestHTTPGiveCannotForgeSender(t *testing.T) {
+	env := newHTTPEnv(t)
+	rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms", env.hostTok, `{"capacity":4}`)
+	var room Room
+	if err := json.Unmarshal(rec.Body.Bytes(), &room); err != nil {
+		t.Fatal(err)
+	}
+	_ = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/join", env.guestTok, "")
+	_ = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/start", env.hostTok, "")
+
+	// 房主 token 里带西家的 fromUserId：必须拒绝，不能替别人扣分。
+	forge := `{"fromUserId":` + itoa(env.guestID) + `,"toUserId":` + itoa(env.hostID) + `,"amount":10}`
+	if rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, forge); rec.Code != http.StatusForbidden {
+		t.Fatalf("冒用他人身份转分应 403，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// 不传 fromUserId 时按当前登录用户算，正常转分。
+	ok := `{"toUserId":` + itoa(env.guestID) + `,"amount":10}`
+	if rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, ok); rec.Code != http.StatusCreated {
+		t.Fatalf("按登录用户转分应 201，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHTTPSettlementRejectsHostConfirm(t *testing.T) {
 	env := newHTTPEnv(t)
 	rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms", env.hostTok, `{}`)

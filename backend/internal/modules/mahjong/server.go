@@ -137,8 +137,14 @@ func (s *Server) handleGive() http.Handler {
 			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "请求体不是合法 JSON"})
 			return
 		}
+		me := auth.MustCurrentUser(req.Context())
+		// 转分人只能是当前登录用户，客户端传的 fromUserId 不可信，防止替别人转分。
+		if in.FromUserID != 0 && in.FromUserID != me.ID {
+			apperr.Write(w, &apperr.Error{Code: "FORBIDDEN", Message: "只能用自己的分转给别人"})
+			return
+		}
 		room, tr, err := s.svc.Give(req.Context(), req.PathValue("code"),
-			in.FromUserID, in.ToUserID, in.Amount, in.Type)
+			me.ID, in.ToUserID, in.Amount, in.Type)
 		if err != nil {
 			writeError(w, err)
 			return

@@ -124,6 +124,23 @@ func (s *Store) SetStartScoreTx(ctx context.Context, tx DBTX, roomID, startScore
 	return err
 }
 
+// SetAllScoresTx 把房间内所有玩家分数重置为同一值（未开局时改起始分用）。
+func (s *Store) SetAllScoresTx(ctx context.Context, tx DBTX, roomID, score int64) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE mj_players SET score = ? WHERE room_id = ?`, score, roomID)
+	return err
+}
+
+// ShiftScoresTx 给房间内所有玩家同步加减同一分差（进行中改起始分用，保持净分不变）。
+func (s *Store) ShiftScoresTx(ctx context.Context, tx DBTX, roomID, delta int64) error {
+	if delta == 0 {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx,
+		`UPDATE mj_players SET score = score + ? WHERE room_id = ?`, delta, roomID)
+	return err
+}
+
 // SavePendingTx 写入/清空待确认结算（pending 为 nil 时清空）。
 func (s *Store) SavePendingTx(ctx context.Context, tx DBTX, roomID int64, pending *PendingSettlement) error {
 	raw := ""
