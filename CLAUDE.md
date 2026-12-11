@@ -16,6 +16,19 @@
 业务规则唯一来源 [docs/DOMAIN-DRINK.md](docs/DOMAIN-DRINK.md)，
 协议契约在 `proto/linzhouji/v1/`，HTTP/WS 映射见 [docs/API.md](docs/API.md)。
 
+## 技术栈红线（最高优先级）
+
+**只能用项目既有技术栈，禁止引入第二套后端或云服务**（详见 WORKFLOW 4.0）：
+
+- 后端必须是 Go，模块放 `backend/internal/modules/<name>/`，按
+  domain/service/server/store 分层；**禁止 uniCloud 云函数、Node/Python 服务、Serverless**
+- 数据库必须是 SQLite + migrations；禁止 MongoDB/云数据库、前端直连库
+- 前端业务代码必须进 `frontend/src/modules/<name>/`；禁止在仓库内另起独立
+  uni-app 工程或独立云空间
+- 身份统一走 `internal/auth` 的 JWT + users 表；禁止模块自造本地 uid 体系
+- `mahjong/` 目录是待迁移的 uniCloud 遗留实现（见 docs/MIGRATION-MAHJONG.md），
+  只作逻辑参考，不要在上面加 uniCloud 依赖，新代码写到 Go 模块 `mahjong`
+
 ## 必须遵守的流程
 
 1. **不许直接在 main 上开发**。从最新 main 拉短期分支：

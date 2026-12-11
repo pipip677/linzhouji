@@ -71,6 +71,26 @@ git switch main && git pull --ff-only && git branch -d feat/drink-score-record
 压缩到极少数公共文件。新模块开工**必须从 service 层、server 层起步**，
 不允许把 HTTP、业务、SQL 混写在一个文件里。
 
+### 4.0 技术栈红线（不可绕过）
+
+麟州集是**单一技术栈的单体仓库**，所有功能必须落在统一架构内，禁止引入
+第二套后端或独立云服务。新增模块前先确认技术选型，不符合红线的 PR 不予合并：
+
+| 层 | 唯一允许的技术 | 明确禁止 |
+| --- | --- | --- |
+| 后端语言/运行时 | **Go（标准库 net/http + 分层）**，模块放 `backend/internal/modules/<name>/` | Node 云函数、Python/Java 服务、Serverless 函数（含 uniCloud） |
+| 数据库 | **SQLite**（modernc 纯 Go 驱动），迁移走 `backend/internal/storage/migrations/` | 第二套数据库、MongoDB/云数据库、前端直连数据库 |
+| 实时 | 统一 WS Hub（realtime），未就绪前用 HTTP 轮询 | 各模块自建长连接/第三方推送 |
+| 前端 | **uni-app(Vue3+TS)**，业务代码进 `frontend/src/modules/<name>/` | 仓库内另起独立 uni-app 工程、独立 manifest/独立云空间 |
+| 身份 | 统一 JWT（`internal/auth`）+ users 表 | 模块自造本地 uid 身份体系 |
+| 部署 | 主仓库 compose + mingli.bond 反代 | 独立云空间、独立域名/备案 |
+
+> 历史背景：麻将模块早期以独立 uni-app + uniCloud 云函数（`mahjong/`）
+> 验证玩法，现已规划迁入 Go 模块 `mahjong`（见 docs/MIGRATION-MAHJONG.md）。
+> 迁移完成前 `mahjong/` 仅作逻辑参考，**不得在其上继续加 uniCloud 依赖**，
+> 新功能一律写到统一架构。任何"临时另起一套"的方案都要先在 issue/PR 说明
+> 并经评审，不能默认开绿灯。
+
 ### 4.1 后端模块标准结构
 
 每个业务模块固定落在 `backend/internal/modules/<name>/`，文件职责如下：
