@@ -87,6 +87,8 @@ func main() {
 	rootMux.Handle("/v1/rooms/", guarded)
 	rootMux.Handle("/v1/me", guarded)
 	rootMux.Handle("/v1/me/", guarded)
+	// mahjong 模块用独立前缀 /v1/mahjong/*。
+	rootMux.Handle("/v1/mahjong/", guarded)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
