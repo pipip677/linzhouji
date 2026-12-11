@@ -11,7 +11,7 @@
       <view
         v-for="m in modules"
         :key="m.id"
-        class="module-card"
+        class="module-card lz-card"
         :class="{ disabled: !m.enabled }"
         @click="openModule(m)"
       >
@@ -67,24 +67,26 @@ onShow(() => {
   padding: 40rpx 32rpx;
 }
 .hero {
-  padding: 48rpx 0 32rpx;
+  padding: 48rpx 8rpx 32rpx;
 }
 .hero-title {
   display: block;
-  font-size: 56rpx;
-  font-weight: 700;
-  color: #8b2e1f;
+  font-size: 60rpx;
+  font-weight: 800;
+  color: var(--lz-primary);
+  letter-spacing: 4rpx;
 }
 .hero-sub {
   display: block;
   margin-top: 12rpx;
-  color: #7a6657;
+  color: var(--lz-text-sub);
   font-size: 28rpx;
 }
 .section-title {
-  margin: 24rpx 0;
+  margin: 24rpx 8rpx;
   font-size: 30rpx;
   font-weight: 600;
+  color: var(--lz-text);
 }
 .grid {
   display: flex;
@@ -93,10 +95,7 @@ onShow(() => {
 }
 .module-card {
   width: calc(50% - 12rpx);
-  background: #fff;
-  border-radius: 20rpx;
-  padding: 36rpx 28rpx;
-  box-shadow: 0 4rpx 16rpx rgba(43, 24, 16, 0.06);
+  padding: 40rpx 28rpx;
 }
 .module-card.disabled {
   opacity: 0.5;
@@ -104,21 +103,24 @@ onShow(() => {
 .module-name {
   display: block;
   font-size: 34rpx;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--lz-text);
 }
 .module-meta {
   display: block;
   margin-top: 12rpx;
   font-size: 24rpx;
-  color: #9a8a7d;
+  color: var(--lz-text-muted);
 }
 .hint {
-  color: #9a8a7d;
+  color: var(--lz-text-muted);
+  padding: 0 8rpx;
 }
 .footer-link {
   margin-top: 56rpx;
   text-align: center;
-  color: #8b2e1f;
+  color: var(--lz-primary);
   font-size: 28rpx;
+  font-weight: 600;
 }
 </style>

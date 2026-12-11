@@ -1,12 +1,12 @@
 <template>
   <view class="page" v-if="snapshot">
-    <view class="room-head card">
+    <view class="room-head lz-card">
       <text class="room-title">{{ displayTitle }}</text>
       <text class="room-code">房号 {{ code }}</text>
       <text v-if="locationText" class="room-loc">📍 {{ locationText }}</text>
     </view>
 
-    <view class="card">
+    <view class="lz-card">
       <view class="card-title">统计</view>
       <view v-if="score?.rankCards.length" class="rank-grid">
         <view v-for="c in score.rankCards" :key="c.kind" class="rank-item">
@@ -17,7 +17,7 @@
       <text v-else class="hint">还没有记分，等房主开场</text>
     </view>
 
-    <view class="card">
+    <view class="lz-card">
       <view class="card-title">成员记分</view>
       <view v-for="m in score?.members ?? snapshot.members" :key="m.userId" class="member-row">
         <view class="member-id">
@@ -28,7 +28,7 @@
       </view>
     </view>
 
-    <view class="card">
+    <view class="lz-card">
       <view class="card-title">最新流水</view>
       <text v-if="!records.length" class="hint">暂无流水</text>
       <view v-for="r in records" :key="r.id" class="record-row">
@@ -110,34 +110,34 @@ function balanceText(m: MemberScore | RoomMember): string {
 .page {
   padding: 24rpx;
 }
-.card {
-  background: #fff;
-  border-radius: 20rpx;
-  padding: 28rpx;
+.lz-card {
   margin-bottom: 24rpx;
 }
 .room-title {
   display: block;
   font-size: 38rpx;
-  font-weight: 700;
+  font-weight: 800;
+  color: var(--lz-text);
 }
 .room-code {
   display: block;
   margin-top: 10rpx;
-  color: #8b2e1f;
+  color: var(--lz-primary);
   font-size: 28rpx;
   letter-spacing: 4rpx;
+  font-weight: 600;
 }
 .room-loc {
   display: block;
   margin-top: 8rpx;
-  color: #7a6657;
+  color: var(--lz-text-sub);
   font-size: 26rpx;
 }
 .card-title {
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 20rpx;
+  color: var(--lz-text);
 }
 .rank-grid {
   display: flex;
@@ -146,61 +146,66 @@ function balanceText(m: MemberScore | RoomMember): string {
 }
 .rank-item {
   width: calc(50% - 8rpx);
-  background: #f7f3ec;
-  border-radius: 14rpx;
-  padding: 20rpx;
+  background: var(--lz-primary-bg);
+  border-radius: 16rpx;
+  padding: 22rpx 20rpx;
 }
 .rank-title {
   display: block;
   font-size: 24rpx;
-  color: #7a6657;
+  color: var(--lz-text-sub);
 }
 .rank-value {
   display: block;
   margin-top: 8rpx;
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--lz-primary);
 }
 .member-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20rpx 0;
-  border-bottom: 2rpx solid #f3ece2;
+  padding: 22rpx 0;
+  border-bottom: 2rpx solid var(--lz-border);
 }
 .member-name {
   font-size: 30rpx;
+  color: var(--lz-text);
 }
 .member-role {
   margin-left: 12rpx;
   font-size: 22rpx;
-  color: #8b2e1f;
-  background: #f3ece2;
+  color: var(--lz-gold-text);
+  background: var(--lz-gold-bg);
   border-radius: 8rpx;
-  padding: 4rpx 10rpx;
+  padding: 4rpx 12rpx;
 }
 .member-balance {
-  font-weight: 600;
-  color: #8b2e1f;
+  font-weight: 700;
+  color: var(--lz-primary);
 }
 .record-row {
-  padding: 16rpx 0;
+  padding: 18rpx 0;
   font-size: 28rpx;
-  border-bottom: 2rpx solid #f3ece2;
+  border-bottom: 2rpx solid var(--lz-border);
+  color: var(--lz-text);
 }
 .plus {
-  color: #2e7d32;
+  color: var(--lz-plus);
+  font-weight: 700;
 }
 .minus {
-  color: #c62828;
+  color: var(--lz-minus);
+  font-weight: 700;
 }
 .revoked {
   margin-left: 12rpx;
   font-size: 22rpx;
-  color: #9a8a7d;
+  color: var(--lz-text-muted);
 }
 .hint {
-  color: #9a8a7d;
+  color: var(--lz-text-muted);
   font-size: 26rpx;
 }
 </style>
