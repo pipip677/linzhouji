@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package linzhouji.v1;
+
+option go_package = "github.com/pipip677/linzhouji/gen/linzhoujiv1;linzhoujiv1";
+
+// 麻将记账模块。迁移自 uniCloud 云函数 room，玩法：2~6 人同桌，
+// 每人起始分（默认 100），局中相互转分，结束按净分生成转账配对结算。
+// 本文件只定义契约，实现在 backend/internal/modules/mahjong。
+
+// 房间状态机：waiting 等待开局 → playing 进行中 → settled 已结算；
+// ended 为房主关闭房间的终态。
+enum MahjongRoomStatus {
+  MAHJONG_ROOM_STATUS_UNSPECIFIED = 0;
+  MAHJONG_ROOM_STATUS_WAITING = 1;
+  MAHJONG_ROOM_STATUS_PLAYING = 2;
+  MAHJONG_ROOM_STATUS_SETTLED = 3;
+  MAHJONG_ROOM_STATUS_ENDED = 4;
+}
+
+message MahjongPlayer {
+  int64 user_id = 1;
+  string nickname = 2;
+  string avatar_url = 3;
+  int64 score = 4;          // 当前分数
+  int32 seat = 5;           // 座位顺序
+  bool is_host = 6;
+  int64 joined_at = 7;
+}
+
+message MahjongTransfer {
+  int64 id = 1;
+  int64 from_user_id = 2;
+  int64 to_user_id = 3;
+  int64 amount = 4;
+  string type = 5;          // normal | dragon
+  int64 reverse_of_id = 6;  // 冲正关联的原流水 id，0 表示非冲正
+  int64 created_at = 7;
+}
+
+message MahjongRoom {
+  string code = 1;          // 4 位房号
+  int64 host_user_id = 2;
+  int32 capacity = 3;
+  int64 start_score = 4;
+  MahjongRoomStatus status = 5;
+  repeated MahjongPlayer players = 6;
+  int64 version = 7;
+  int64 created_at = 8;
+  int64 started_at = 9;
+  int64 settled_at = 10;
+}
+
+// 结算中的单个玩家净分。
+message MahjongSettlementItem {
+  int64 user_id = 1;
+  string nickname = 2;
+  int64 score = 3;          // 最终分
+  int64 net = 4;            // 净分 = 最终分 - 起始分
+}
+
+// 一笔转账配对：谁付给谁多少分。
+message MahjongSettlementPair {
+  int64 payer_user_id = 1;
+  string payer_nickname = 2;
+  int64 payee_user_id = 3;
+  string payee_nickname = 4;
+  int64 points = 5;
+}
+
+message MahjongSettlement {
+  string room_code = 1;
+  int64 start_score = 2;
+  repeated MahjongSettlementItem items = 3;
+  repeated MahjongSettlementPair pairs = 4;
+  int64 net_sum = 5;        // 净分合计，恒为 0（守恒校验）
+  int64 settled_at = 6;
+  int64 duration_ms = 7;
+}
+
+// ---------- 请求/响应 ----------
+
+message CreateMahjongRoomRequest {
+  int32 capacity = 1;       // 缺省 4，范围 2~6
+  int64 start_score = 2;    // 缺省 100
+}
+
+message JoinMahjongRoomRequest {
+  string code = 1;
+}
+
+message GivePointsRequest {
+  int64 from_user_id = 1;
+  int64 to_user_id = 2;
+  int64 amount = 3;
+  string type = 4;
+}
+
+message ReverseTransferRequest {
+  int64 transfer_id = 1;
+}
+
+message UpdateStartScoreRequest {
+  int64 start_score = 1;
+}
+
+message RenamePlayerRequest {
+  int64 user_id = 1;
+  string nickname = 2;
+}
