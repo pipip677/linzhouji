@@ -49,18 +49,20 @@ type PendingSettlement struct {
 
 // Room 麻将房间聚合。
 type Room struct {
-	ID        int64      `json:"-"`
-	Code      string     `json:"code"`
-	HostID    int64      `json:"hostUserId"`
-	Capacity  int32      `json:"capacity"`
-	StartScore int64     `json:"startScore"`
-	Status    Status     `json:"status"`
-	Players   []Player   `json:"players"`
-	Version   int64      `json:"version"`
-	CreatedAt int64      `json:"createdAt"`
-	StartedAt int64      `json:"startedAt"`
-	SettledAt int64      `json:"settledAt"`
-	EndedAt   int64      `json:"endedAt"`
+	ID         int64             `json:"-"`
+	Code       string            `json:"code"`
+	HostID     int64             `json:"hostUserId"`
+	Capacity   int32             `json:"capacity"`
+	StartScore int64             `json:"startScore"`
+	Status     Status            `json:"status"`
+	Players    []Player          `json:"players"`
+	Pending    *PendingSettlement `json:"pendingSettlement,omitempty"`
+	Settlement *Settlement       `json:"settlement,omitempty"`
+	Version    int64             `json:"version"`
+	CreatedAt  int64             `json:"createdAt"`
+	StartedAt  int64             `json:"startedAt"`
+	SettledAt  int64             `json:"settledAt"`
+	EndedAt    int64             `json:"endedAt"`
 }
 
 // 给前端的待确认结算透传结构（含 pending 标记）。

@@ -5,16 +5,16 @@
     <view class="wrap">
       <text class="dragon-emoji">🐉</text>
       <view class="dragon-title">龍！</view>
-      <view class="dragon-sub">{{ event.fromName }} 给你</view>
-      <view class="dragon-amount">+{{ event.amount }} 分</view>
+      <view class="dragon-sub">{{ event?.fromName }} 给你</view>
+      <view class="dragon-amount">+{{ event?.amount }} 分</view>
       <view class="dragon-ok" @click="close">确定</view>
     </view>
   </view>
 </template>
 
-<script>
+<script lang="ts">
 import { watch } from 'vue'
-import { store } from '@/store'
+import { store } from '../store'
 
 export default {
   name: 'DragonEffect',
@@ -27,7 +27,7 @@ export default {
     },
   },
   watch: {
-    event(val) {
+    event(val: unknown) {
       if (val) this.visible = true
     },
   },

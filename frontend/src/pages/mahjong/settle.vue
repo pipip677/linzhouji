@@ -38,42 +38,45 @@
     <view class="actions">
       <view class="mj-btn" @click="copyReport">复制结算单</view>
       <view v-if="isHost" class="mj-btn mj-btn-gold" @click="again">再来一局</view>
-      <view class="back" @click="backHome">返回首页</view>
+      <view class="back" @click="backHome()">返回首页</view>
     </view>
   </view>
 </template>
 
-<script>
-import { api } from '@/api'
-import { store } from '@/store'
-import { fmtNet, fmtDuration, fmtTime } from '@/utils/money'
+<script lang="ts">
+import { getActiveRoomId, getRoom, restartRoom } from '@/modules/mahjong/api'
+import { store, ensureMe } from '@/modules/mahjong/store'
+import type { MjRoom, MjSettlement } from '@/modules/mahjong/types'
+import { fmtNet, fmtDuration, fmtTime } from '@/modules/mahjong/utils/format'
 
 export default {
   data() {
     return {
       roomId: '',
       loaded: false,
-      offBus: null,
+      offBus: null as (() => void) | null,
     }
   },
   computed: {
-    me() {
-      return store.me
+    me(): { playerId: number; nickname: string } {
+      return store.me || { playerId: 0, nickname: '' }
     },
     room() {
       return store.room
     },
-    s() {
-      return this.room ? this.room.settlement : null
+    // 模板外层 v-if 已保证 settlement 存在；空对象回退仅为满足类型收窄。
+    s(): MjSettlement {
+      return (this.room?.settlement ?? {}) as MjSettlement
     },
     isHost() {
       return !!(this.room && this.room.hostId === this.me.playerId)
     },
     duration() {
-      return this.s ? this.s.duration : 0
+      return this.s ? this.s.duration || 0 : 0
     },
   },
-  onLoad() {
+  async onLoad() {
+    await ensureMe()
     this.init()
   },
   onUnload() {
@@ -83,11 +86,11 @@ export default {
     fmtNet,
     fmtDuration,
     async init() {
-      const id = api.getActiveRoomId()
+      const id = getActiveRoomId()
       if (!id) return this.backHome(true)
       this.roomId = id
       try {
-        const room = await api.getRoom(id)
+        const room = await getRoom(id)
         store.room = room
         if (!room.settlement) {
           uni.showToast({ title: '本局尚未结算', icon: 'none' })
@@ -101,21 +104,21 @@ export default {
       return this.s ? fmtTime(this.s.settledAt) : ''
     },
     buildReport() {
-      const r = this.room
+      const r = this.room as MjRoom
       const s = this.s
-      const lines = []
+      const lines: string[] = []
       lines.push('🎴 麻将记账 · 结算单')
       lines.push(`房间 ${r.roomId} · 起始 ${s.startScore} 分`)
-      lines.push(`时长 ${fmtDuration(s.duration)} · 结算 ${this.parseTimeLabel()}`)
+      lines.push(`时长 ${fmtDuration(s.duration ?? 0)} · 结算 ${this.parseTimeLabel()}`)
       lines.push('──────────────────')
       lines.push('排名  玩家  最终分  净赢')
-      s.list.forEach((row, i) => {
+      s.list.forEach((row: { nickname: string; score: number; net: number }, i: number) => {
         lines.push(`${i + 1}. ${row.nickname}  ${row.score}  ${fmtNet(row.net)}`)
       })
       lines.push('──────────────────')
       lines.push('转账明细')
       if (!s.pairs.length) lines.push('（平局，无转账）')
-      s.pairs.forEach(p => {
+      s.pairs.forEach((p: { payer: { nickname: string }; payee: { nickname: string }; points: number }) => {
         lines.push(`${p.payer.nickname} → ${p.payee.nickname} ${p.points} 分`)
       })
       lines.push(`零和校验：总输=总赢 ${s.netSum === 0 ? '✓' : '! ' + s.netSum}`)
@@ -130,17 +133,17 @@ export default {
     },
     async again() {
       try {
-        const room = await api.restartRoom({ roomId: this.roomId, hostId: this.me.playerId })
+        const room = await restartRoom({ roomId: this.roomId, hostId: this.me.playerId })
         store.room = room
         uni.showToast({ title: '再来一局！', icon: 'success' })
-        setTimeout(() => uni.reLaunch({ url: '/pages/room/index' }), 400)
+        setTimeout(() => uni.reLaunch({ url: '/pages/mahjong/room' }), 400)
       } catch (e) {
-        uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '操作失败', icon: 'none' })
       }
     },
-    backHome(silent) {
+    backHome(silent?: boolean) {
       if (!silent) uni.showToast({ title: '返回首页', icon: 'none' })
-      setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 300)
+      setTimeout(() => uni.reLaunch({ url: '/pages/mahjong/index' }), 300)
     },
   },
 }

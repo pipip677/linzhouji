@@ -1,5 +1,10 @@
 # 麻将模块迁移方案：uniCloud → Go 统一架构
 
+> **状态：已完成（2026-12）。** 五个阶段全部落地，顶层 `mahjong/` uniCloud
+> 工程已删除，模块现由 Go 后端 `backend/internal/modules/mahjong/` 与
+> `frontend/src/modules/mahjong` + `frontend/src/pages/mahjong/` 承载。
+> 本文保留作为架构决策与字段映射的历史记录。
+
 > 背景：麻将记账最初以独立 uni-app + uniCloud 云函数（仓库 `mahjong/` 目录）
 > 验证玩法。根据 WORKFLOW 4.0 技术栈红线，所有后端必须收敛到 Go + SQLite，
 > 本文件记录迁移目标与分阶段计划。迁移完成后删除 `mahjong/uniCloud-tcb`，

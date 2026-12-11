@@ -77,20 +77,24 @@
   </view>
 </template>
 
-<script>
-import { api } from '@/api'
-import { store } from '@/store'
-import { randomNickname, SEAT_CHARS } from '@/utils/names'
-import { normalizeCode } from '@/utils/code'
-
-const createRoom = api.createRoom
-const joinRoom = api.joinRoom
+<script lang="ts">
+import {
+  createRoom,
+  joinRoom,
+  getRoom,
+  getActiveRoomId,
+  setActiveRoomId,
+  setAvatar,
+} from '@/modules/mahjong/api'
+import { store, ensureMe } from '@/modules/mahjong/store'
+import { randomNickname } from '@/modules/mahjong/utils/names'
+import { normalizeCode } from '@/modules/mahjong/utils/code'
 
 export default {
   data() {
     return {
-      nickname: store.me.nickname,
-      avatar: store.me.avatar || '',
+      nickname: '',
+      avatar: '',
       capacity: 4,
       startScoreText: '100',
       joinCode: '',
@@ -99,8 +103,12 @@ export default {
       activeRoomId: '',
     }
   },
-  onLoad(options) {
-    // 分享链接进入：/#/pages/index/index?room=ABCD
+  async onLoad(options: Record<string, string> | undefined) {
+    // 先确保 JWT 身份就绪（替代旧本地 uid）。
+    const me = await ensureMe()
+    this.nickname = me.nickname
+    this.avatar = me.avatar || ''
+    // 分享链接进入：?room=ABCD
     if (options && options.room) {
       this.joinCode = normalizeCode(options.room)
       this.join()
@@ -112,28 +120,27 @@ export default {
   },
   methods: {
     refreshActive() {
-      const id = api.getActiveRoomId()
+      const id = getActiveRoomId()
       this.activeRoomId = ''
       if (id) {
-        api
-          .getRoom(id)
-          .then(room => {
+        getRoom(id)
+          .then((room) => {
             if (room && room.status !== 'ended') this.activeRoomId = id
-            else api.setActiveRoomId('')
+            else setActiveRoomId('')
           })
-          .catch(() => api.setActiveRoomId(''))
+          .catch(() => setActiveRoomId(''))
       }
     },
     rollNick() {
       this.nickname = randomNickname()
     },
-    // 微信小程序：chooseAvatar 选头像后保存到身份
-    onChooseAvatar(e) {
+    // 微信小程序：chooseAvatar 选头像后保存（后端用户头像接口预留）。
+    onChooseAvatar(e: { detail?: { avatarUrl?: string } }) {
       const url = e && e.detail && e.detail.avatarUrl
       if (!url) return
       this.avatar = url
-      api.setAvatar(url)
-      store.me.avatar = url
+      setAvatar(url)
+      if (store.me) store.me.avatar = url
     },
     inc() {
       this.capacity = Math.min(6, this.capacity + 1)
@@ -155,9 +162,9 @@ export default {
           startScore: score,
         })
         store.room = room
-        uni.reLaunch({ url: '/pages/room/index' })
+        uni.reLaunch({ url: '/pages/mahjong/room' })
       } catch (e) {
-        uni.showToast({ title: e.message || '创建失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '创建失败', icon: 'none' })
       } finally {
         this.creating = false
       }
@@ -171,9 +178,9 @@ export default {
         const { room } = await joinRoom({ roomId: code, nickname: this.nickname })
         store.room = room
         uni.showToast({ title: `已加入房间 ${room.roomId}`, icon: 'success' })
-        setTimeout(() => uni.reLaunch({ url: '/pages/room/index' }), 400)
+        setTimeout(() => uni.reLaunch({ url: '/pages/mahjong/room' }), 400)
       } catch (e) {
-        uni.showToast({ title: e.message || '加入失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '加入失败', icon: 'none' })
       } finally {
         this.joining = false
       }
@@ -181,10 +188,10 @@ export default {
     goResume() {
       store.room = null
       setTimeout(() => {
-        const id = api.getActiveRoomId()
-        api.getRoom(id).then(room => {
+        const id = getActiveRoomId()
+        getRoom(id).then((room) => {
           store.room = room
-          uni.reLaunch({ url: '/pages/room/index' })
+          uni.reLaunch({ url: '/pages/mahjong/room' })
         })
       }, 50)
     },

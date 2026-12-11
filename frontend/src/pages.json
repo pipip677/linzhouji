@@ -23,6 +23,24 @@
       "style": {
         "navigationBarTitleText": "我的"
       }
+    },
+    {
+      "path": "pages/mahjong/index",
+      "style": {
+        "navigationBarTitleText": "麻将记账"
+      }
+    },
+    {
+      "path": "pages/mahjong/room",
+      "style": {
+        "navigationBarTitleText": "麻将房间"
+      }
+    },
+    {
+      "path": "pages/mahjong/settle",
+      "style": {
+        "navigationBarTitleText": "麻将结算"
+      }
     }
   ],
   "globalStyle": {

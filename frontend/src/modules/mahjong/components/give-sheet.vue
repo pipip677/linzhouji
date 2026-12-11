@@ -58,28 +58,28 @@
   </view>
 </template>
 
-<script>
+<script lang="ts">
 export default {
   name: 'GiveSheet',
   props: {
     room: { type: Object, default: null },
     me: { type: Object, default: null },
-    preselectId: { type: String, default: '' },
+    preselectId: { type: [String, Number], default: '' },
   },
   emits: ['close', 'give'],
   data() {
     return {
-      toId: '',
+      toId: '' as string | number,
       amount: 0,
       isDragon: false,
     }
   },
   computed: {
-    others() {
+    others(): Array<{ playerId: number; nickname: string }> {
       if (!this.room) return []
       return this.room.order
-        .map(id => this.room.players[id])
-        .filter(p => p && p.playerId !== this.me.playerId)
+        .map((id: number) => this.room.players[id])
+        .filter((p: { playerId: number }) => p && p.playerId !== this.me.playerId)
     },
     amountText() {
       return this.amount > 0 ? String(this.amount) : ''
@@ -97,8 +97,9 @@ export default {
     if (!this.toId && this.others.length) this.toId = this.others[0].playerId
   },
   methods: {
-    onInput(e) {
-      const v = String(e.detail.value || '').replace(/\D/g, '')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onInput(e: any) {
+      const v = String(e?.detail?.value || '').replace(/\D/g, '')
       this.amount = v ? parseInt(v, 10) : 0
     },
     close() {

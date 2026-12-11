@@ -151,13 +151,30 @@
   </view>
 </template>
 
-<script>
-import { api } from '@/api'
-import { store, playDragon, pushNotice } from '@/store'
-import { bus } from '@/utils/bus'
-import { fmtTime } from '@/utils/money'
-import GiveSheet from '@/components/give-sheet.vue'
-import DragonEffect from '@/components/dragon-effect.vue'
+<script lang="ts">
+import {
+  getRoom,
+  getActiveRoomId,
+  setActiveRoomId,
+  givePoints,
+  reverseTransfer,
+  startRoom,
+  renamePlayer,
+  kickPlayer,
+  updateStartScore,
+  requestSettle,
+  confirmSettle,
+  cancelSettle,
+  restartRoom,
+  leaveRoom,
+  pollInterval,
+} from '@/modules/mahjong/api'
+import { store, ensureMe, playDragon, pushNotice } from '@/modules/mahjong/store'
+import type { MjPlayer, MjRecord, MjPending, MjRoom } from '@/modules/mahjong/types'
+import { bus } from '@/modules/mahjong/utils/bus'
+import { fmtTime } from '@/modules/mahjong/utils/format'
+import GiveSheet from '@/modules/mahjong/components/give-sheet.vue'
+import DragonEffect from '@/modules/mahjong/components/dragon-effect.vue'
 
 const DEFAULT_START = 100
 
@@ -166,92 +183,100 @@ export default {
   data() {
     return {
       roomId: '',
-      pollTimer: null,
-      storageHandler: null,
-      sheet: { show: false, toId: '' },
-      seen: {}, // recordId -> true，用于识别"新到账"
+      pollTimer: null as ReturnType<typeof setInterval> | null,
+      storageHandler: null as ((e: StorageEvent) => void) | null,
+      offBus: null as (() => void) | null,
+      sheet: { show: false, toId: '' as string | number },
+      seen: {} as Record<number, boolean>, // recordId -> true，用于识别"新到账"
       seeded: false,
-      ackQueue: [], // 待确认的到账提示
+      ackQueue: [] as Array<{ fromName: string; amount: number }>,
       acknowledging: false,
     }
   },
   computed: {
-    me() {
-      return store.me
+    me(): { playerId: number; nickname: string; avatar: string } {
+      // store.me 异步就绪前用空占位，避免模板访问崩溃。
+      return store.me || { playerId: 0, nickname: '', avatar: '' }
     },
-    room() {
+    room(): MjRoom | null {
       return store.room
     },
-    players() {
+    players(): MjPlayer[] {
       if (!this.room) return []
-      return this.room.order.map(id => this.room.players[id]).filter(Boolean)
+      return this.room.order
+        .map((id: number) => this.room!.players[id])
+        .filter(Boolean) as MjPlayer[]
     },
     // 显示顺序：自己永远在左上角（第一位），其余按原座位顺序排列
-    seatedPlayers() {
+    seatedPlayers(): MjPlayer[] {
       const players = this.players
-      const i = players.findIndex(p => p.playerId === this.me.playerId)
+      const i = players.findIndex((p) => p.playerId === this.me.playerId)
       if (i <= 0) return players
       return [...players.slice(i), ...players.slice(0, i)]
     },
-    playerCount() {
+    playerCount(): number {
       return this.players.length
     },
-    gridCols() {
+    gridCols(): number {
       const n = this.playerCount
       return n >= 5 ? 3 : 2
     },
-    isHost() {
+    isHost(): boolean {
       return !!(this.room && this.room.hostId === this.me.playerId)
     },
     // 房主发起、等待任意一名玩家确认的结算请求
-    pendingSettle() {
+    pendingSettle(): MjPending | null {
       return this.room ? this.room.pendingSettlement || null : null
     },
     // 待确认的转账明细，直接展示在横幅上，玩家不用再弹窗核对
-    pendingDetail() {
+    pendingDetail(): string {
       const preview = this.pendingSettle && this.pendingSettle.preview
       const pairs = (preview && preview.pairs) || []
       if (!pairs.length) return '双方无分差，无需转账'
-      return pairs.map(p => `${p.payer.nickname} → ${p.payee.nickname} ${p.points} 分`).join('；')
+      return pairs
+        .map((p) => `${p.payer.nickname} → ${p.payee.nickname} ${p.points} 分`)
+        .join('；')
     },
-    recordsDesc() {
+    recordsDesc(): MjRecord[] {
       if (!this.room) return []
       return this.room.records.slice().reverse()
     },
-    statusText() {
+    statusText(): string {
       const s = this.room && this.room.status
       return s === 'waiting' ? '等待开局' : s === 'playing' ? '进行中' : '已结算'
     },
-    startScore() {
+    startScore(): number {
       return this.room ? this.room.startScore : DEFAULT_START
     },
-    myScore() {
+    myScore(): number {
       if (!this.room) return this.startScore
       const p = this.room.players[this.me.playerId]
       return p ? p.score : this.startScore
     },
-    net() {
+    net(): number {
       return this.myScore - this.startScore
     },
-    netText() {
+    netText(): string {
       const n = this.net
       return n === 0 ? '净 0' : n > 0 ? `净 +${n}` : `净 ${n}`
     },
-    netTone() {
+    netTone(): string {
       return this.net > 0 ? 'up' : this.net < 0 ? 'down' : 'flat'
     },
   },
-  onLoad() {
-    const id = api.getActiveRoomId()
+  async onLoad() {
+    // 先确保 JWT 身份就绪（替代旧本地 uid）。
+    await ensureMe()
+    const id = getActiveRoomId()
     if (!id) {
-      uni.reLaunch({ url: '/pages/index/index' })
+      uni.reLaunch({ url: '/pages/mahjong/index' })
       return
     }
     this.roomId = id
     store.room = null
     // #ifdef H5
-    this.storageHandler = e => {
-      if (e.key && e.key.indexOf('mj:v1:') === 0 && e.newValue) this.refresh()
+    this.storageHandler = (e: StorageEvent) => {
+      if (e.key && e.key.indexOf('mj:') === 0 && e.newValue) this.refresh()
     }
     window.addEventListener('storage', this.storageHandler)
     // #endif
@@ -279,7 +304,7 @@ export default {
     const room = this.room
     return {
       title: room ? `🎴 麻将记账 · 房间 ${room.roomId}` : '🎴 麻将记账',
-      path: `/pages/index/index?room=${room ? room.roomId : ''}`,
+      path: `/pages/mahjong/index?room=${room ? room.roomId : ''}`,
     }
   },
   // #endif
@@ -287,7 +312,7 @@ export default {
     fmtTime,
     startPoll() {
       this.stopPoll()
-      this.pollTimer = setInterval(() => this.refresh(), api.pollInterval || 1500)
+      this.pollTimer = setInterval(() => this.refresh(), pollInterval || 1500)
     },
     stopPoll() {
       if (this.pollTimer) {
@@ -297,31 +322,31 @@ export default {
     },
     async refresh() {
       if (!this.roomId) return
-      let room
+      let room: MjRoom
       try {
-        room = await api.getRoom(this.roomId)
+        room = await getRoom(this.roomId)
       } catch (e) {
-        uni.showToast({ title: e.message || '房间不可用', icon: 'none' })
-        setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 1200)
+        uni.showToast({ title: (e as Error).message || '房间不可用', icon: 'none' })
+        setTimeout(() => uni.reLaunch({ url: '/pages/mahjong/index' }), 1200)
         return
       }
       if (room.status === 'ended') {
-        api.setActiveRoomId('')
+        setActiveRoomId('')
         uni.showToast({ title: '房间已结束', icon: 'none' })
-        setTimeout(() => uni.reLaunch({ url: '/pages/index/index' }), 1200)
+        setTimeout(() => uni.reLaunch({ url: '/pages/mahjong/index' }), 1200)
         return
       }
       store.room = room
       this.detectIncoming(room)
     },
-    detectIncoming(room) {
+    detectIncoming(room: MjRoom) {
       if (!this.seeded) {
         // 首次进入：把历史流水全部标记为已读，只识别"之后新到"的账
-        room.records.forEach(r => (this.seen[r.id] = true))
+        room.records.forEach((r) => (this.seen[r.id] = true))
         this.seeded = true
         return
       }
-      room.records.forEach(r => {
+      room.records.forEach((r: MjRecord) => {
         if (this.seen[r.id]) return
         this.seen[r.id] = true
         if (r.to === this.me.playerId && r.from !== this.me.playerId) {
@@ -340,6 +365,10 @@ export default {
       if (this.acknowledging || !this.ackQueue.length) return
       this.acknowledging = true
       const item = this.ackQueue.shift()
+      if (!item) {
+        this.acknowledging = false
+        return
+      }
       uni.showModal({
         title: '到账',
         content: `${item.fromName} 给你 +${item.amount} 分`,
@@ -355,18 +384,18 @@ export default {
         },
       })
     },
-    seatOf(id) {
+    seatOf(_id: number) {
       return ''
     },
-    openGive(toId) {
+    openGive(toId: number) {
       if (toId === this.me.playerId) return this.editMyName() // 点自己的卡 = 改昵称
       if (this.pendingSettle) return uni.showToast({ title: '结算确认中，暂停记分', icon: 'none' })
-      if (this.room.status !== 'playing') return
+      if (!this.room || this.room.status !== 'playing') return
       this.sheet = { show: true, toId }
     },
-    async doGive({ toId, amount, type }) {
+    async doGive({ toId, amount, type }: { toId: number; amount: number; type: string }) {
       try {
-        const { room } = await api.givePoints({
+        const { room } = await givePoints({
           roomId: this.roomId,
           fromId: this.me.playerId,
           toId,
@@ -379,48 +408,48 @@ export default {
         const t = type === 'dragon' ? '🐉 已转出！' : '已转出'
         uni.showToast({ title: t, icon: 'none' })
       } catch (e) {
-        uni.showToast({ title: e.message || '给分失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '给分失败', icon: 'none' })
       }
     },
-    tapRecord(r) {
-      const ops = []
-      if (this.room.status === 'playing' && !this.pendingSettle && r.to === this.me.playerId && !r.reverseOf) {
+    tapRecord(r: MjRecord) {
+      const ops: string[] = []
+      if (this.room && this.room.status === 'playing' && !this.pendingSettle && r.to === this.me.playerId && !r.reverseOf) {
         ops.push(`↩ 反向转一笔（${r.amount} 分）`)
       }
       ops.push('复制该笔')
       ops.push('取消')
       uni.showActionSheet({
         itemList: ops,
-        success: res => {
+        success: (res) => {
           const pick = ops[res.tapIndex]
-          if (pick.indexOf('反向转一笔') === 0) this.reverseConfirm(r)
+          if (pick && pick.indexOf('反向转一笔') === 0) this.reverseConfirm(r)
           else if (pick === '复制该笔') this.copyRecord(r)
         },
       })
     },
-    reverseConfirm(r) {
+    reverseConfirm(r: MjRecord) {
       uni.showModal({
         title: '反向冲正',
         content: `把这笔 ${r.fromName} → ${r.toName} +${r.amount} 分 冲正（你转回 ${r.fromName} ${r.amount} 分）？\n冲正后原记录保留，账目平账。`,
         confirmText: '冲正',
-        success: async res => {
+        success: async (res) => {
           if (!res.confirm) return
           try {
-            const { room } = await api.reverseTransfer({
+            const room = await reverseTransfer({
               roomId: this.roomId,
               playerId: this.me.playerId,
               recordId: r.id,
             })
             store.room = room
-            room.records.forEach(x => (this.seen[x.id] = true))
+            room.records.forEach((x: MjRecord) => (this.seen[x.id] = true))
             uni.showToast({ title: '已冲正', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message || '冲正失败', icon: 'none' })
+            uni.showToast({ title: (e as Error).message || '冲正失败', icon: 'none' })
           }
         },
       })
     },
-    copyRecord(r) {
+    copyRecord(r: MjRecord) {
       const kind = r.type === 'dragon' ? '🐉龙 ' : ''
       uni.setClipboardData({
         data: `${kind}${r.fromName} 给 ${r.toName} 转 ${r.amount} 分（${fmtTime(r.ts)}）`,
@@ -429,14 +458,14 @@ export default {
     async start() {
       if (this.playerCount < 2) return
       try {
-        const room = await api.startRoom({ roomId: this.roomId, hostId: this.me.playerId })
+        const room = await startRoom({ roomId: this.roomId, hostId: this.me.playerId })
         store.room = room
         uni.showToast({ title: '开局！每人 100 分', icon: 'success' })
       } catch (e) {
-        uni.showToast({ title: e.message || '开局失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '开局失败', icon: 'none' })
       }
     },
-    playerOps(p) {
+    playerOps(p: MjPlayer) {
       uni.showActionSheet({
         itemList: ['改名', '踢出房间', '取消'],
         success: res => {
@@ -459,23 +488,23 @@ export default {
           if (!name) return uni.showToast({ title: '昵称不能为空', icon: 'none' })
           if (name.length > 8) return uni.showToast({ title: '昵称最多 8 个字', icon: 'none' })
           try {
-            const room = await api.renamePlayer({
+            const room = await renamePlayer({
               roomId: this.roomId,
               operatorId: this.me.playerId,
               playerId: this.me.playerId,
               nickname: name,
             })
             store.room = room
-            const saved = api.setNickname(name) // 同步身份，下次开房/进房沿用新昵称
-            store.me.nickname = saved.nickname
+            // 同步本地身份昵称（后端 users 改名接口预留，先更新展示态）。
+            if (store.me) store.me.nickname = name
             uni.showToast({ title: '昵称已更新', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message || '改名失败', icon: 'none' })
+            uni.showToast({ title: (e as Error).message || '改名失败', icon: 'none' })
           }
         },
       })
     },
-    renamePrompt(p) {
+    renamePrompt(p: MjPlayer) {
       uni.showModal({
         title: '修改昵称',
         editable: true,
@@ -483,7 +512,7 @@ export default {
         success: async res => {
           if (!res.confirm || !res.content) return
           try {
-            const room = await api.renamePlayer({
+            const room = await renamePlayer({
               roomId: this.roomId,
               operatorId: this.me.playerId,
               playerId: p.playerId,
@@ -492,12 +521,12 @@ export default {
             store.room = room
             uni.showToast({ title: '已改名', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message, icon: 'none' })
+            uni.showToast({ title: (e as Error).message, icon: 'none' })
           }
         },
       })
     },
-    kickConfirm(p) {
+    kickConfirm(p: MjPlayer) {
       uni.showModal({
         title: '踢出房间',
         content: `确定把 ${p.nickname} 踢出房间吗？\n仅限分数仍为 100 的成员可踢。`,
@@ -506,7 +535,7 @@ export default {
         success: async res => {
           if (!res.confirm) return
           try {
-            const room = await api.kickPlayer({
+            const room = await kickPlayer({
               roomId: this.roomId,
               hostId: this.me.playerId,
               targetId: p.playerId,
@@ -514,7 +543,7 @@ export default {
             store.room = room
             uni.showToast({ title: '已踢出', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message, icon: 'none' })
+            uni.showToast({ title: (e as Error).message, icon: 'none' })
           }
         },
       })
@@ -531,15 +560,15 @@ export default {
       uni.showModal({
         title: '修改起始分数',
         editable: true,
-        placeholderText: String(this.room.startScore),
-        success: async res => {
+        placeholderText: String(this.room ? this.room.startScore : DEFAULT_START),
+        success: async (res) => {
           if (!res.confirm) return
-          const score = parseInt(res.content, 10)
+          const score = parseInt(res.content || '', 10)
           if (!Number.isInteger(score) || score <= 0 || score > 100000) {
             return uni.showToast({ title: '请输入 1~100000 的整数', icon: 'none' })
           }
           try {
-            const room = await api.updateStartScore({
+            const room = await updateStartScore({
               roomId: this.roomId,
               hostId: this.me.playerId,
               startScore: score,
@@ -547,13 +576,14 @@ export default {
             store.room = room
             uni.showToast({ title: '起始分数已更新', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message, icon: 'none' })
+            uni.showToast({ title: (e as Error).message, icon: 'none' })
           }
         },
       })
     },
     // 房主点「结算」：发起待确认请求；已发起时再点 = 撤回
     async settle() {
+      if (!this.room) return
       if (this.room.status === 'settled') {
         return this.goSettle()
       }
@@ -567,11 +597,11 @@ export default {
         success: async res => {
           if (!res.confirm) return
           try {
-            const room = await api.requestSettle({ roomId: this.roomId, hostId: this.me.playerId })
+            const room = await requestSettle({ roomId: this.roomId, hostId: this.me.playerId })
             store.room = room
             uni.showToast({ title: '已发起，等待玩家确认', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message || '发起结算失败', icon: 'none' })
+            uni.showToast({ title: (e as Error).message || '发起结算失败', icon: 'none' })
           }
         },
       })
@@ -585,11 +615,11 @@ export default {
         success: async res => {
           if (!res.confirm) return
           try {
-            const room = await api.cancelSettle({ roomId: this.roomId, playerId: this.me.playerId })
+            const room = await cancelSettle({ roomId: this.roomId, playerId: this.me.playerId })
             store.room = room
             uni.showToast({ title: '已撤回结算', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: e.message || '撤回失败', icon: 'none' })
+            uni.showToast({ title: (e as Error).message || '撤回失败', icon: 'none' })
           }
         },
       })
@@ -597,25 +627,25 @@ export default {
     // 玩家点「稍后」：撤回本次结算请求，直接回到记账
     async deferSettle() {
       try {
-        const room = await api.cancelSettle({ roomId: this.roomId, playerId: this.me.playerId })
+        const room = await cancelSettle({ roomId: this.roomId, playerId: this.me.playerId })
         store.room = room
         uni.showToast({ title: '稍后结算，继续记账', icon: 'none' })
       } catch (e) {
-        uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '操作失败', icon: 'none' })
       }
     },
     // 玩家点「确认结算」：直接结算，不再弹二次确认
     async confirmSettle() {
       try {
-        const { room } = await api.confirmSettle({ roomId: this.roomId, playerId: this.me.playerId })
+        const { room } = await confirmSettle({ roomId: this.roomId, playerId: this.me.playerId })
         store.room = room
-        uni.reLaunch({ url: '/pages/settle/index' })
+        uni.reLaunch({ url: '/pages/mahjong/settle' })
       } catch (e) {
-        uni.showToast({ title: e.message || '确认结算失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '确认结算失败', icon: 'none' })
       }
     },
     goSettle() {
-      uni.reLaunch({ url: '/pages/settle/index' })
+      uni.reLaunch({ url: '/pages/mahjong/settle' })
     },
     leaveConfirm() {
       const isHost = this.isHost
@@ -629,22 +659,24 @@ export default {
         success: async res => {
           if (!res.confirm) return
           try {
-            await api.leaveRoom({ roomId: this.roomId, playerId: this.me.playerId })
+            await leaveRoom({ roomId: this.roomId, playerId: this.me.playerId })
             store.room = null
-            uni.reLaunch({ url: '/pages/index/index' })
+            uni.reLaunch({ url: '/pages/mahjong/index' })
           } catch (e) {
-            uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+            uni.showToast({ title: (e as Error).message || '操作失败', icon: 'none' })
           }
         },
       })
     },
     copyId() {
-      uni.setClipboardData({ data: this.room.roomId })
+      if (this.room) uni.setClipboardData({ data: this.room.roomId })
     },
     shareRoom() {
-      let text = `🎴 麻将记账 邀请你进房\n房间号：${this.room.roomId}\n（${this.playerCount}/${this.room.capacity} 人，起始 ${this.startScore} 分）`
+      if (!this.room) return
+      const room = this.room
+      let text = `🎴 麻将记账 邀请你进房\n房间号：${room.roomId}\n（${this.playerCount}/${room.capacity} 人，起始 ${this.startScore} 分）`
       // #ifdef H5
-      const link = `${location.origin}${location.pathname}#/pages/index/index?room=${this.room.roomId}`
+      const link = `${location.origin}${location.pathname}#/pages/mahjong/index?room=${room.roomId}`
       text += `\n点链接直接进房：${link}`
       // #endif
       text += '\n浏览器打开页面，输入房间号即可加入'
