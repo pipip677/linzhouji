@@ -472,7 +472,10 @@ export default {
       })
     },
     async start() {
-      if (this.playerCount < 2) return
+      if (this.playerCount < 2) {
+        uni.showToast({ title: `至少 2 人才能开局，当前 ${this.playerCount} 人`, icon: 'none' })
+        return
+      }
       try {
         const room = await startRoom({ roomId: this.roomId, hostId: this.me.playerId })
         store.room = room
