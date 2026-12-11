@@ -282,8 +282,14 @@ export default {
     // #endif
     const off = bus.on('room:change', () => this.refresh())
     this.offBus = off
+    // 关键：onLoad 是 async，onShow 不会等 ensureMe 完成，首次触发时 roomId
+    // 仍为空会跳过 refresh。这里在 roomId 就绪后主动做首次加载并启动轮询，
+    // 不依赖 onShow；startPoll 内部先 stop，重复调用幂等。
+    await this.refresh()
+    this.startPoll()
   },
   onShow() {
+    // 页面重新可见时刷新（首次进入时 onLoad 已加载，此处 roomId 可能尚空，判空跳过）。
     if (this.roomId) {
       this.refresh().then(() => this.startPoll())
     }
