@@ -36,23 +36,27 @@
         />
       </view>
 
-      <!-- 龙 -->
-      <view class="section dragon-row" :class="{ on: isDragon }" @click="isDragon = !isDragon">
-        <view class="dragon-left">
-          <text class="dragon-icon">🐉</text>
-          <view class="dragon-text">
-            <text class="dragon-name">龙</text>
+      <!-- 给分特效：龙在最前，其余排在下面；不选 = 普通给分 -->
+      <view class="section">
+        <text class="label">给分特效</text>
+        <view class="fx-grid">
+          <view
+            v-for="opt in fxOptions"
+            :key="opt.value"
+            class="fx-chip"
+            :class="{ on: fx === opt.value }"
+            @click="fx = opt.value"
+          >
+            <text class="fx-icon">{{ opt.icon }}</text>
+            <text class="fx-name">{{ opt.label }}</text>
           </view>
-        </view>
-        <view class="switch" :class="{ on: isDragon }">
-          <view class="knob" :class="{ on: isDragon }"></view>
         </view>
       </view>
 
       <!-- 确认 -->
-      <view class="confirm" :class="{ dragon: isDragon }" @click="submit">
-        <text v-if="!isDragon">确认给分</text>
-        <text v-else>🐉 确认给分</text>
+      <view class="confirm" :class="{ dragon: fx !== 'normal' }" @click="submit">
+        <text v-if="fx === 'normal'">确认给分</text>
+        <text v-else>{{ fxIcon }} {{ fxLabel }} · 确认给分</text>
       </view>
     </view>
   </view>
@@ -71,7 +75,14 @@ export default {
     return {
       toId: '' as string | number,
       amount: 0,
-      isDragon: false,
+      fx: 'normal',
+      fxOptions: [
+        { value: 'normal', icon: '💬', label: '普通' },
+        { value: 'dragon', icon: '🐉', label: '龙' },
+        { value: 'persimmon', icon: '🍊', label: '柿子' },
+        { value: 'bomb', icon: '💣', label: '炸弹' },
+        { value: 'wealth', icon: '🧧', label: '恭喜发财' },
+      ],
     }
   },
   computed: {
@@ -83,6 +94,14 @@ export default {
     },
     amountText() {
       return this.amount > 0 ? String(this.amount) : ''
+    },
+    fxIcon(): string {
+      const opt = this.fxOptions.find((o: { value: string }) => o.value === this.fx)
+      return opt ? opt.icon : ''
+    },
+    fxLabel(): string {
+      const opt = this.fxOptions.find((o: { value: string }) => o.value === this.fx)
+      return opt ? opt.label : ''
     },
   },
   watch: {
@@ -110,7 +129,7 @@ export default {
       if (!this.toId) return uni.showToast({ title: '请选择收款人', icon: 'none' })
       if (!Number.isInteger(n) || n <= 0) return uni.showToast({ title: '请输入正整数分数', icon: 'none' })
       if (n > 10000) return uni.showToast({ title: '单次最多 10000 分', icon: 'none' })
-      this.$emit('give', { toId: this.toId, amount: n, type: this.isDragon ? 'dragon' : 'normal' })
+      this.$emit('give', { toId: this.toId, amount: n, type: this.fx })
       // 不立即关闭，等待页面传回结果
     },
   },
@@ -241,76 +260,41 @@ export default {
   font-weight: 400;
 }
 
-.dragon-row {
+/* 给分特效选择：龙在最前，其余换行排在下面 */
+.fx-grid {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22rpx 24rpx;
-  border-radius: 18rpx;
-  background: #fbf7ec;
-  border: 2rpx solid #f0e3c0;
+  flex-wrap: wrap;
+  gap: 14rpx;
 }
 
-.dragon-row.on {
+.fx-chip {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 14rpx 22rpx;
+  border-radius: 999rpx;
+  background: #f6f8f6;
+  border: 2rpx solid #e2eae4;
+}
+
+.fx-chip.on {
   background: #fff7de;
   border-color: #f6c453;
-  box-shadow: 0 0 0 4rpx rgba(246, 196, 83, 0.18);
+  box-shadow: 0 0 0 3rpx rgba(246, 196, 83, 0.18);
 }
 
-.dragon-left {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.dragon-icon {
-  font-size: 44rpx;
-}
-
-.dragon-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.dragon-name {
+.fx-icon {
   font-size: 30rpx;
-  font-weight: 700;
+}
+
+.fx-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #4a5a50;
+}
+
+.fx-chip.on .fx-name {
   color: #8a6d1d;
-}
-
-.dragon-desc {
-  font-size: 22rpx;
-  color: #b09b5e;
-  margin-top: 2rpx;
-}
-
-.switch {
-  width: 92rpx;
-  height: 52rpx;
-  border-radius: 26rpx;
-  background: #ddd;
-  position: relative;
-  transition: background 0.2s;
-}
-
-.switch.on {
-  background: #f6c453;
-}
-
-.knob {
-  position: absolute;
-  left: 4rpx;
-  top: 4rpx;
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s;
-  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.2);
-}
-
-.knob.on {
-  transform: translateX(40rpx);
 }
 
 .confirm {

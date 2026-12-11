@@ -87,15 +87,15 @@
         v-for="r in recordsDesc"
         :key="r.id"
         class="rec mj-card"
-        :class="{ dragon: r.type === 'dragon', reverse: r.reverseOf }"
+        :class="{ 'rec-fx': r.type !== 'normal', reverse: r.reverseOf }"
         @click="tapRecord(r)"
       >
         <view class="rec-top">
           <text class="rec-sub">{{ r.fromName }} → {{ r.toName }}</text>
-          <text class="rec-amt" :class="{ dragon: r.type === 'dragon' }">{{ r.amount }} 分</text>
+          <text class="rec-amt" :class="{ 'rec-fx': r.type !== 'normal' }">{{ r.amount }} 分</text>
         </view>
         <view class="rec-bottom">
-          <text v-if="r.type === 'dragon'" class="dragon-badge">🐉 龙</text>
+          <text v-if="r.type !== 'normal'" class="fx-badge" :class="'fx-badge-' + r.type">{{ fxLabel(r.type) }}</text>
           <text v-else class="rec-kind">普通</text>
           <text v-if="r.reverseOf" class="reverse-badge">↩ 冲正</text>
           <text class="rec-time">{{ fmtTime(r.ts) }}</text>
@@ -141,7 +141,7 @@
       @close="sheet.show = false"
       @give="doGive"
     />
-    <DragonEffect />
+    <EffectOverlay />
   </view>
 
   <!-- 房间数据加载中 -->
@@ -169,17 +169,17 @@ import {
   leaveRoom,
   pollInterval,
 } from '@/modules/mahjong/api'
-import { store, ensureMe, playDragon, pushNotice } from '@/modules/mahjong/store'
+import { store, ensureMe, playEffect, pushNotice, EFFECT_TYPES } from '@/modules/mahjong/store'
 import type { MjPlayer, MjRecord, MjPending, MjRoom } from '@/modules/mahjong/types'
 import { bus } from '@/modules/mahjong/utils/bus'
 import { fmtTime } from '@/modules/mahjong/utils/format'
 import GiveSheet from '@/modules/mahjong/components/give-sheet.vue'
-import DragonEffect from '@/modules/mahjong/components/dragon-effect.vue'
+import EffectOverlay from '@/modules/mahjong/components/effect-overlay.vue'
 
 const DEFAULT_START = 100
 
 export default {
-  components: { GiveSheet, DragonEffect },
+  components: { GiveSheet, EffectOverlay },
   data() {
     return {
       roomId: '',
@@ -356,8 +356,8 @@ export default {
         if (this.seen[r.id]) return
         this.seen[r.id] = true
         if (r.to === this.me.playerId && r.from !== this.me.playerId) {
-          if (r.type === 'dragon') {
-            playDragon({ fromName: r.fromName, amount: r.amount })
+          if (EFFECT_TYPES.includes(r.type as (typeof EFFECT_TYPES)[number])) {
+            playEffect({ type: r.type, fromName: r.fromName, amount: r.amount })
           } else {
             pushNotice({ fromName: r.fromName, amount: r.amount, type: r.type })
             // 到账提示：需要手动点「确定」关闭，而不是短暂 toast
@@ -392,6 +392,16 @@ export default {
     },
     seatOf(_id: number) {
       return ''
+    },
+    // 流水徽标：带特效的流水用对应文案/图标
+    fxLabel(type: string): string {
+      const map: Record<string, string> = {
+        dragon: '🐉 龙',
+        persimmon: '🍊 柿子',
+        bomb: '💣 炸弹',
+        wealth: '🧧 恭喜发财',
+      }
+      return map[type] || '✨ 特效'
     },
     openGive(toId: number) {
       if (toId === this.me.playerId) return this.editMyName() // 点自己的卡 = 改昵称
@@ -971,7 +981,7 @@ export default {
   border-left: 8rpx solid #2f9e63;
 }
 
-.rec.dragon {
+.rec.rec-fx {
   border-left-color: #f6c453;
   background: linear-gradient(90deg, #fff8e1, #ffffff);
   border-radius: 20rpx;
@@ -1001,7 +1011,7 @@ export default {
   color: #1f7a49;
 }
 
-.rec-amt.dragon {
+.rec-amt.rec-fx {
   font-size: 36rpx;
   color: #c07f15;
 }
@@ -1018,7 +1028,7 @@ export default {
   color: #9aa7a0;
 }
 
-.dragon-badge {
+.fx-badge {
   font-size: 22rpx;
   font-weight: 700;
   color: #8a6d1d;

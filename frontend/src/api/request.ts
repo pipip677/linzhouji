@@ -5,16 +5,23 @@ import type { ApiErrorBody } from '@/types/api'
 
 const TOKEN_KEY = 'linzhouji_token'
 
+// 开发期（H5）token 放 sessionStorage：同一浏览器开多个标签页时各自独立登录，
+// 才能在本机模拟「房主 + 其他玩家」。生产环境仍用 localStorage 保持登录态。
+const perTabToken = import.meta.env.DEV && typeof window !== 'undefined'
+
 export function getToken(): string {
+  if (perTabToken) return window.sessionStorage.getItem(TOKEN_KEY) || ''
   return uni.getStorageSync(TOKEN_KEY) || ''
 }
 
 export function setToken(token: string): void {
-  uni.setStorageSync(TOKEN_KEY, token)
+  if (perTabToken) window.sessionStorage.setItem(TOKEN_KEY, token)
+  else uni.setStorageSync(TOKEN_KEY, token)
 }
 
 export function clearToken(): void {
-  uni.removeStorageSync(TOKEN_KEY)
+  if (perTabToken) window.sessionStorage.removeItem(TOKEN_KEY)
+  else uni.removeStorageSync(TOKEN_KEY)
 }
 
 // ApiError 保留后端错误码，便于页面按 code 分支处理。
