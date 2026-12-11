@@ -113,4 +113,56 @@ input {
 .safe-bottom {
   padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
 }
+
+/*
+ * 麻将模块兼容类（迁移自原 uni-app 工程的全局样式）。
+ * 麻将页面与组件仍使用 .mj-* 命名，这里复用同一套 --lz-* token，
+ * 保证与喝酒记分模块视觉一致，色值不重复硬编码。
+ */
+.mj-card {
+  background: var(--lz-card);
+  border-radius: 24rpx;
+  box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.18);
+}
+
+.mj-btn {
+  border-radius: 20rpx;
+  height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #fff;
+  background: var(--lz-primary-gradient);
+  box-shadow: 0 8rpx 20rpx rgba(31, 122, 73, 0.35);
+  border: none;
+}
+
+.mj-btn::after {
+  border: none;
+}
+
+.mj-btn:active {
+  transform: scale(0.98);
+}
+
+.mj-btn-gold {
+  background: var(--lz-gold-gradient);
+  color: #5b3d06;
+  box-shadow: 0 8rpx 20rpx rgba(232, 148, 47, 0.4);
+}
+
+.mj-btn-ghost {
+  background: var(--lz-primary-bg);
+  border: 2rpx solid var(--lz-border);
+  color: var(--lz-primary);
+  box-shadow: none;
+}
+
+.mj-btn[disabled],
+.mj-btn.mj-btn[disabled] {
+  opacity: 0.4;
+  box-shadow: none;
+}
 </style>
