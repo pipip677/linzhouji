@@ -26,8 +26,9 @@
 - 前端业务代码必须进 `frontend/src/modules/<name>/`；禁止在仓库内另起独立
   uni-app 工程或独立云空间
 - 身份统一走 `internal/auth` 的 JWT + users 表；禁止模块自造本地 uid 体系
-- `mahjong/` 目录是待迁移的 uniCloud 遗留实现（见 docs/MIGRATION-MAHJONG.md），
-  只作逻辑参考，不要在上面加 uniCloud 依赖，新代码写到 Go 模块 `mahjong`
+- 麻将模块已完成 uniCloud → Go 迁移（见 docs/MIGRATION-MAHJONG.md）：
+  后端在 `internal/modules/mahjong`，前端在 `frontend/src/modules/mahjong`
+  与 `frontend/src/pages/mahjong`，旧的顶层 `mahjong/` uniCloud 工程已删除
 
 ## 必须遵守的流程
 

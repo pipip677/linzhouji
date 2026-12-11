@@ -85,11 +85,11 @@ git switch main && git pull --ff-only && git branch -d feat/drink-score-record
 | 身份 | 统一 JWT（`internal/auth`）+ users 表 | 模块自造本地 uid 身份体系 |
 | 部署 | 主仓库 compose + mingli.bond 反代 | 独立云空间、独立域名/备案 |
 
-> 历史背景：麻将模块早期以独立 uni-app + uniCloud 云函数（`mahjong/`）
-> 验证玩法，现已规划迁入 Go 模块 `mahjong`（见 docs/MIGRATION-MAHJONG.md）。
-> 迁移完成前 `mahjong/` 仅作逻辑参考，**不得在其上继续加 uniCloud 依赖**，
-> 新功能一律写到统一架构。任何"临时另起一套"的方案都要先在 issue/PR 说明
-> 并经评审，不能默认开绿灯。
+> 历史背景：麻将模块早期以独立 uni-app + uniCloud 云函数验证玩法，
+> 现已完整迁入统一架构（Go 模块 `internal/modules/mahjong` + 前端
+> `frontend/src/modules/mahjong`，见 docs/MIGRATION-MAHJONG.md），旧的
+> 顶层 `mahjong/` uniCloud 工程已删除。任何"临时另起一套"的方案都要先在
+> issue/PR 说明并经评审，不能默认开绿灯。
 
 ### 4.1 后端模块标准结构
 

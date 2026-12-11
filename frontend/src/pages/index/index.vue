@@ -47,10 +47,21 @@ async function loadModules() {
   }
 }
 
+// 各模块的前端入口路由，新增模块在此登记。
+const MODULE_ENTRY: Record<string, string> = {
+  drink: '/pages/room/join',
+  mahjong: '/pages/mahjong/index',
+}
+
 async function openModule(m: ModuleInfo) {
   if (!m.enabled) return
   await ensureLogin()
-  uni.navigateTo({ url: '/pages/room/join' })
+  const entry = MODULE_ENTRY[m.id]
+  if (!entry) {
+    uni.showToast({ icon: 'none', title: '模块入口未配置' })
+    return
+  }
+  uni.navigateTo({ url: entry })
 }
 
 function goMine() {
