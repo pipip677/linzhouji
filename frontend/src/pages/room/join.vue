@@ -1,6 +1,6 @@
 <template>
   <view class="page">
-    <view class="card">
+    <view class="card lz-card">
       <text class="title">进入酒局</text>
 
       <view class="field">
@@ -14,17 +14,17 @@
         />
       </view>
 
-      <button class="btn primary" :disabled="!codeValid || joining" @click="joinByCode">
+      <button class="lz-btn" :disabled="!codeValid || joining" @click="joinByCode">
         {{ joining ? '进入中…' : '进入房间' }}
       </button>
 
       <!-- #ifdef MP-WEIXIN -->
-      <button class="btn ghost" @click="scanCode">扫码进房</button>
+      <button class="lz-btn lz-btn-ghost scan-btn" @click="scanCode">扫码进房</button>
       <!-- #endif -->
     </view>
 
-    <view class="card">
-      <button class="btn primary" @click="onCreateRoom">创建新酒局</button>
+    <view class="card lz-card">
+      <button class="lz-btn lz-btn-gold" @click="onCreateRoom">创建新酒局</button>
     </view>
   </view>
 </template>
@@ -106,44 +106,37 @@ function gotoDetail(roomCode: string) {
   padding: 32rpx;
 }
 .card {
-  background: #fff;
-  border-radius: 20rpx;
-  padding: 36rpx 28rpx;
   margin-bottom: 24rpx;
 }
 .title {
   display: block;
-  font-size: 36rpx;
-  font-weight: 700;
+  font-size: 38rpx;
+  font-weight: 800;
   margin-bottom: 28rpx;
+  color: var(--lz-text);
 }
 .field {
-  margin-bottom: 28rpx;
+  margin-bottom: 32rpx;
 }
 .label {
   display: block;
   font-size: 26rpx;
-  color: #7a6657;
+  color: var(--lz-text-sub);
   margin-bottom: 12rpx;
 }
 .input {
-  border: 2rpx solid #e4d9cc;
-  border-radius: 14rpx;
-  padding: 22rpx 20rpx;
+  border: 2rpx solid var(--lz-border);
+  border-radius: 16rpx;
+  padding: 24rpx 20rpx;
   font-size: 36rpx;
   letter-spacing: 8rpx;
+  background: var(--lz-bg);
 }
-.btn {
-  margin-top: 16rpx;
-  border-radius: 14rpx;
-  font-size: 30rpx;
+.lz-btn {
+  margin-top: 8rpx;
+  width: 100%;
 }
-.primary {
-  background: #8b2e1f;
-  color: #fff;
-}
-.ghost {
-  background: #f3ece2;
-  color: #8b2e1f;
+.scan-btn {
+  margin-top: 20rpx;
 }
 </style>
