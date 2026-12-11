@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io"
 	"time"
@@ -595,6 +596,19 @@ func (s *Service) assembleRoom(ctx context.Context, q DBTX, row roomRow) (*Room,
 		CreatedAt: row.createdAt,
 		StartedAt: row.startedAt.Int64, SettledAt: row.settledAt.Int64,
 		EndedAt: row.endedAt.Int64,
+	}
+	// 解析待确认结算与最终结算快照（空串表示无）。
+	if row.pendingJSON != "" {
+		var pending PendingSettlement
+		if err := json.Unmarshal([]byte(row.pendingJSON), &pending); err == nil {
+			room.Pending = &pending
+		}
+	}
+	if row.settlementJSON != "" {
+		var st Settlement
+		if err := json.Unmarshal([]byte(row.settlementJSON), &st); err == nil {
+			room.Settlement = &st
+		}
 	}
 	return room, nil
 }
