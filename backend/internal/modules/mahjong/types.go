@@ -79,6 +79,19 @@ type Room struct {
 	EndedAt    int64              `json:"endedAt"`
 }
 
+// RoomHistory 我的麻将房间历史摘要，只读聚合到通用历史页
+type RoomHistory struct {
+	Code        string `json:"code"`
+	Status      Status `json:"status"`
+	MyRole      string `json:"myRole"`
+	Capacity    int32  `json:"capacity"`
+	MemberCount int32  `json:"memberCount"`
+	StartScore  int64  `json:"startScore"`
+	MyScore     int64  `json:"myScore"`
+	CreatedAt   int64  `json:"createdAt"`
+	ClosedAt    int64  `json:"closedAt"`
+}
+
 // 给前端的待确认结算透传结构（含 pending 标记）。
 type RoomWithPending struct {
 	Room

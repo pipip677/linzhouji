@@ -53,6 +53,24 @@ message MahjongRoom {
   int64 settled_at = 10;
 }
 
+// 通用“我的房间”历史页使用的麻将房间摘要，仅返回当前登录用户参与的房间。
+message MahjongRoomHistory {
+  string code = 1;
+  MahjongRoomStatus status = 2;
+  string my_role = 3;       // host | member
+  int32 capacity = 4;
+  int32 member_count = 5;
+  int64 start_score = 6;
+  int64 my_score = 7;
+  int64 created_at = 8;
+  int64 closed_at = 9;
+}
+
+message ListMyMahjongRoomsResponse {
+  repeated MahjongRoomHistory rooms = 1;
+  int64 next_cursor = 2;
+}
+
 // 结算中的单个玩家净分。
 message MahjongSettlementItem {
   int64 user_id = 1;

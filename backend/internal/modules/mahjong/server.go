@@ -13,8 +13,8 @@ import (
 
 // Server mahjong 模块 HTTP 层，挂在鉴权中间件之后。
 type Server struct {
-	svc    *Service
-	users  UserProvider
+	svc   *Service
+	users UserProvider
 }
 
 func NewServer(svc *Service, users UserProvider) *Server {
@@ -24,6 +24,7 @@ func NewServer(svc *Service, users UserProvider) *Server {
 // RegisterRoutes 统一在 /v1/mahjong 子树。
 func (s *Server) RegisterRoutes(mux modules.Router) {
 	mux.Handle("POST /v1/mahjong/rooms", s.handleCreate())
+	mux.Handle("GET /v1/mahjong/rooms", s.handleMyRooms())
 	mux.Handle("GET /v1/mahjong/rooms/{code}", s.handleGet())
 	mux.Handle("POST /v1/mahjong/rooms/{code}/join", s.handleJoin())
 	mux.Handle("POST /v1/mahjong/rooms/{code}/start", s.handleStart())
@@ -41,6 +42,11 @@ func (s *Server) RegisterRoutes(mux modules.Router) {
 	mux.Handle("POST /v1/mahjong/rooms/{code}/restart", s.handleRestart())
 	mux.Handle("POST /v1/mahjong/rooms/{code}/leave", s.handleLeave())
 	mux.Handle("GET /v1/mahjong/rooms/{code}/records", s.handleRecords())
+}
+
+type roomHistoryResponse struct {
+	Rooms      []RoomHistory `json:"rooms"`
+	NextCursor int64         `json:"nextCursor"`
 }
 
 func (s *Server) currentUser(req *http.Request) (UserInfo, error) {
@@ -73,6 +79,20 @@ func (s *Server) handleCreate() http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusCreated, room)
+	})
+}
+
+func (s *Server) handleMyRooms() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		me := auth.MustCurrentUser(req.Context())
+		cursor := parseInt64(req.URL.Query().Get("cursor"))
+		limit := parseInt(req.URL.Query().Get("limit"))
+		rooms, next, err := s.svc.ListMyRooms(req.Context(), me.ID, cursor, limit)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, roomHistoryResponse{Rooms: rooms, NextCursor: next})
 	})
 }
 

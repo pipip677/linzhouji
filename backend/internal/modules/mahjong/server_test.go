@@ -135,6 +135,36 @@ func TestHTTPCreateAndGive(t *testing.T) {
 	}
 }
 
+// TestHTTPMyRoomHistory 测试目的：验证通用历史页可以读取麻将房间摘要
+// 基本验证逻辑：创建并加入房间后，成员通过 GET /v1/mahjong/rooms 得到房间号
+func TestHTTPMyRoomHistory(t *testing.T) {
+	env := newHTTPEnv(t)
+	rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms", env.hostTok, `{"capacity":4,"startScore":100}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("开房应 201，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var room Room
+	if err := json.Unmarshal(rec.Body.Bytes(), &room); err != nil {
+		t.Fatal(err)
+	}
+	if rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/join", env.guestTok, ""); rec.Code != http.StatusOK {
+		t.Fatalf("进房应 200，实际 %d", rec.Code)
+	}
+
+	// 成员读取历史列表，结果应包含刚加入的房间
+	rec = req(t, env, http.MethodGet, "/v1/mahjong/rooms", env.guestTok, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("历史列表应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var history roomHistoryResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &history); err != nil {
+		t.Fatal(err)
+	}
+	if len(history.Rooms) != 1 || history.Rooms[0].Code != room.Code {
+		t.Fatalf("历史列表内容异常: %+v", history.Rooms)
+	}
+}
+
 func TestHTTPGiveCannotForgeSender(t *testing.T) {
 	env := newHTTPEnv(t)
 	rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms", env.hostTok, `{"capacity":4}`)

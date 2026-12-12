@@ -20,7 +20,7 @@
       </view>
     </view>
 
-    <view class="footer-link" @click="goMine">我的酒局 →</view>
+    <view class="footer-link" @click="goMine">我的房间 →</view>
   </view>
 </template>
 

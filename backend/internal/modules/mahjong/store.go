@@ -236,6 +236,57 @@ func (s *Store) CountPlayersTx(ctx context.Context, tx DBTX, roomID int64) (int,
 	return n, err
 }
 
+// ListMyRooms 按加入顺序倒序返回用户参与的麻将房间
+func (s *Store) ListMyRooms(ctx context.Context, userID, cursor int64, limit int) ([]RoomHistory, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT p.id, r.code, r.status, r.host_user_id, r.capacity,
+		       (SELECT COUNT(*) FROM mj_players WHERE room_id = r.id),
+		       r.start_score, p.score, r.created_at,
+		       COALESCE(r.ended_at, r.settled_at, 0)
+		FROM mj_players p
+		JOIN mj_rooms r ON r.id = p.room_id
+		WHERE p.user_id = ? AND (? = 0 OR p.id < ?)
+		ORDER BY p.id DESC
+		LIMIT ?`, userID, cursor, cursor, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	out := make([]RoomHistory, 0, limit)
+	var lastPlayerID int64
+	for rows.Next() {
+		var item RoomHistory
+		var hostID int64
+		var status string
+		if err := rows.Scan(
+			&lastPlayerID, &item.Code, &status, &hostID, &item.Capacity,
+			&item.MemberCount, &item.StartScore, &item.MyScore,
+			&item.CreatedAt, &item.ClosedAt,
+		); err != nil {
+			return nil, 0, err
+		}
+		item.Status = Status(status)
+		item.MyRole = "member"
+		if hostID == userID {
+			item.MyRole = "host"
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+
+	var next int64
+	if len(out) == limit {
+		next = lastPlayerID
+	}
+	return out, next, nil
+}
+
 func (s *Store) UpdateScoreTx(ctx context.Context, tx DBTX, roomID, userID, delta int64) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE mj_players SET score = score + ? WHERE room_id = ? AND user_id = ?`,

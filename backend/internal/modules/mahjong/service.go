@@ -663,6 +663,14 @@ func (s *Service) ListRecords(ctx context.Context, code string, userID, cursor i
 	return s.store.ListRecords(ctx, row.id, cursor, limit)
 }
 
+// ListMyRooms 查询我参与过的麻将房间，供通用历史页分类展示
+func (s *Service) ListMyRooms(ctx context.Context, userID, cursor int64, limit int) ([]RoomHistory, int64, error) {
+	if userID <= 0 {
+		return nil, 0, ErrNotPlayer
+	}
+	return s.store.ListMyRooms(ctx, userID, cursor, limit)
+}
+
 // ---------- 装配与领域桥接 ----------
 
 func (s *Service) buildSettlement(row roomRow, players []Player) Settlement {

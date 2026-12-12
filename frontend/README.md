@@ -37,7 +37,8 @@ src/
 │   ├── index/         #   模块广场（GET /modules 驱动，未上线显示敬请期待）
 │   ├── room/join      #   进房：手输房号 + 扫码，scene 冷启动解析
 │   ├── room/detail    #   房间详情：统计卡片、成员记分、最新流水
-│   └── mine/          #   我的：登录、历史酒局
+│   └── mine/          #   我的房间：跨模块历史、类型/日期/房号筛选
+├── components/        # 跨模块组件：房间邀请二维码卡片
 ├── App.vue            # 启动回查登录态
 ├── pages.json         # 路由与导航样式
 └── manifest.json      # 应用配置（mp-weixin.appid 待填，应用名麟州集）
@@ -49,7 +50,7 @@ src/
 
 | 能力 | 微信小程序 | H5 |
 | --- | --- | --- |
-| 进房 | `uni.scanCode` 扫小程序码 + 手输 | 仅手输房号（JSSDK 扫码留后续） |
+| 进房 | `uni.scanCode` 扫房间码 + 手输 | 手输房号；手机相机可扫邀请卡 H5 二维码 |
 | 登录 | `uni.login` → `/v1/auth/wx-login` | dev-login 临时账号（后端开关） |
 | API | `https://mingli.bond/linzhouji/api/v1` | 同左 |
 | WS | `wss://`（realtime 分支接入） | 同左 |
@@ -60,8 +61,8 @@ src/
 ## 4. 当前范围与下一步
 
 已落地：工程初始化、HTTP 基础设施、类型契约、auth/room/drink 三个模块的
-API 封装、瓶个换算纯函数（含 4 个单测）、四个页面骨架（模块广场/进房/
-详情/我的），H5 与小程序双端构建通过。
+API 封装、瓶个换算纯函数、房间邀请二维码（官方小程序码优先、H5 二维码兜底）、
+跨模块“我的房间”历史与类型/日期/房号筛选，H5 与小程序双端构建通过。
 
 下一步：记分交互弹层（owner/admin 操作）、WS 实时刷新、canvas 战报分享图、
 pinia 引入评估（当前 composable 够用）。

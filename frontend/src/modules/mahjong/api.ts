@@ -78,6 +78,18 @@ interface GoRoom {
   endedAt: number
 }
 
+interface GoRoomHistory {
+  code: string
+  status: string
+  myRole: string
+  capacity: number
+  memberCount: number
+  startScore: number
+  myScore: number
+  createdAt: number
+  closedAt: number
+}
+
 function toPlayer(p: GoPlayer): MjPlayer {
   return {
     playerId: p.userId,
@@ -222,6 +234,31 @@ export function setAvatar(avatar: string): MjIdentity | null {
 }
 
 // ---------- 房间动作 ----------
+
+export interface MahjongRoomHistory {
+  code: string
+  status: string
+  myRole: string
+  capacity: number
+  memberCount: number
+  startScore: number
+  myScore: number
+  createdAt: number
+  closedAt: number
+}
+
+export async function listMyMahjongRooms(
+  cursor = 0,
+  limit = 20,
+): Promise<{ rooms: MahjongRoomHistory[]; nextCursor: number }> {
+  const res = await http.get<{ rooms: GoRoomHistory[]; nextCursor: number }>(
+    `${BASE}/rooms?cursor=${cursor}&limit=${limit}`,
+  )
+  return {
+    rooms: res.rooms.map((room) => ({ ...room })),
+    nextCursor: res.nextCursor,
+  }
+}
 
 export async function createRoom(opts: {
   nickname?: string
