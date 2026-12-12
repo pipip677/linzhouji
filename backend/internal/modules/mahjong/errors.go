@@ -19,4 +19,7 @@ var (
 	ErrGameInProgress   = errors.New("游戏进行中，请先结算再结束房间")
 	ErrNeedOtherConfirm = errors.New("需要其他玩家确认，房主不能自己确认")
 	ErrNoPending        = errors.New("当前没有待确认的结算")
+	ErrTransferState    = errors.New("该转账当前状态不能执行此操作")
+	ErrOnlyPayeeConfirm = errors.New("只有收款方才能确认或拒收这笔转账")
+	ErrNoPendingTransfer = errors.New("没有待你确认的转账")
 )

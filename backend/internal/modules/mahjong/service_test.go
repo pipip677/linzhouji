@@ -167,20 +167,55 @@ func (f *fixture) startGame(t *testing.T) (*Room, UserInfo, UserInfo) {
 	return room, host, guest
 }
 
+// giveConfirmed 发起一笔转账并由收款方确认（分数真正落账）。
+func (f *fixture) giveConfirmed(t *testing.T, code string, from, to UserInfo, amount int64, typ string) Transfer {
+	t.Helper()
+	ctx := context.Background()
+	_, tr, err := f.svc.Give(ctx, code, from.ID, to.ID, amount, typ)
+	if err != nil {
+		t.Fatalf("发起转账失败: %v", err)
+	}
+	if tr.Status != TransferPending {
+		t.Fatalf("新转账应为 pending，实际 %s", tr.Status)
+	}
+	_, confirmed, err := f.svc.Confirm(ctx, code, to.ID, tr.ID)
+	if err != nil {
+		t.Fatalf("确认转账失败: %v", err)
+	}
+	if confirmed.Status != TransferConfirmed {
+		t.Fatalf("确认后应为 confirmed，实际 %s", confirmed.Status)
+	}
+	return *confirmed
+}
+
+
 func TestGiveTransfersScore(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	room, host, guest := f.startGame(t)
 
-	updated, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal)
+	// 发起后是 pending，分数不变。
+	pendingRoom, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr.Amount != 30 || tr.FromUserID != host.ID {
+	if tr.Amount != 30 || tr.FromUserID != host.ID || tr.Status != TransferPending {
 		t.Fatalf("流水异常: %+v", tr)
 	}
+	for _, p := range pendingRoom.Players {
+		if p.Score != 100 {
+			t.Fatalf("pending 阶段不应改分，玩家 %d 分数 %d", p.UserID, p.Score)
+		}
+	}
+
+	// 收款方确认后才落账。
+	f.giveConfirmed(t, room.Code, host, guest, 30, TransferNormal)
+	after, err := f.svc.Get(ctx, room.Code, host.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var hostScore, guestScore int64
-	for _, p := range updated.Players {
+	for _, p := range after.Players {
 		switch p.UserID {
 		case host.ID:
 			hostScore = p.Score
@@ -189,7 +224,7 @@ func TestGiveTransfersScore(t *testing.T) {
 		}
 	}
 	if hostScore != 70 || guestScore != 130 {
-		t.Fatalf("转分后分数错误: 房主=%d 牌友=%d", hostScore, guestScore)
+		t.Fatalf("确认后分数错误: 房主=%d 牌友=%d", hostScore, guestScore)
 	}
 
 	// 自转/非法金额。
@@ -203,14 +238,79 @@ func TestGiveTransfersScore(t *testing.T) {
 	}
 }
 
+func TestTransferConfirmReject(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+
+	// 非收款方不能确认/拒收。
+	_, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 25, TransferNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.Confirm(ctx, room.Code, host.ID, tr.ID); !errors.Is(err, ErrOnlyPayeeConfirm) {
+		t.Fatalf("付款方确认应拒绝，实际 %v", err)
+	}
+	// 收款方拒收：分数不变，记录置 rejected。
+	rejectedRoom, err := f.svc.Reject(ctx, room.Code, guest.ID, tr.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range rejectedRoom.Players {
+		if p.Score != 100 {
+			t.Fatalf("拒收不应改分，玩家 %d 分数 %d", p.UserID, p.Score)
+		}
+	}
+	// rejected 不能再确认。
+	if _, _, err := f.svc.Confirm(ctx, room.Code, guest.ID, tr.ID); !errors.Is(err, ErrTransferState) {
+		t.Fatalf("拒收后再确认应报状态错误，实际 %v", err)
+	}
+
+	// 第二笔：确认流程正常落账。
+	_, tr2, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 15, TransferDragon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr2.Type != TransferDragon {
+		t.Fatalf("龙类型未保留: %s", tr2.Type)
+	}
+	if _, _, err := f.svc.Confirm(ctx, room.Code, guest.ID, tr2.ID); err != nil {
+		t.Fatalf("确认龙转账失败: %v", err)
+	}
+	got, err := f.svc.Get(ctx, room.Code, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 第一笔被拒收，只有第二笔 15 落账：房主 85，牌友 115。
+	for _, p := range got.Players {
+		want := int64(100)
+		if p.UserID == host.ID {
+			want = 85
+		}
+		if p.UserID == guest.ID {
+			want = 115
+		}
+		if p.Score != want {
+			t.Fatalf("玩家 %d 分数=%d 期望 %d", p.UserID, p.Score, want)
+		}
+	}
+
+	// 待确认列表：当前无 pending。
+	pending, err := f.svc.ListPending(ctx, room.Code, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("确认后应无待办，实际 %d 条", len(pending))
+	}
+}
+
 func TestReverseByPayee(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	room, host, guest := f.startGame(t)
-	_, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// 先发起并由收款人确认，分数落账后才能冲正。
+	tr := f.giveConfirmed(t, room.Code, host, guest, 30, TransferNormal)
 	// 非原收款人（房主=付款人）不能冲正。
 	if _, err := f.svc.Reverse(ctx, room.Code, host.ID, tr.ID); !errors.Is(err, ErrOnlyPayeeReverse) {
 		t.Fatalf("付款人冲正应拒绝，实际 %v", err)
@@ -235,10 +335,8 @@ func TestSettlementFlow(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	room, host, guest := f.startGame(t)
-	// 房主 -30，牌友 +30。
-	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal); err != nil {
-		t.Fatal(err)
-	}
+	// 房主 -30，牌友 +30（经收款方确认后落账）。
+	f.giveConfirmed(t, room.Code, host, guest, 30, TransferNormal)
 
 	// 非房主不能发起结算。
 	if _, err := f.svc.RequestSettle(ctx, room.Code, guest.ID); !errors.Is(err, ErrHostOnly) {
@@ -313,12 +411,10 @@ func TestKickAndRestart(t *testing.T) {
 		t.Fatalf("非房主踢人应拒绝，实际 %v", err)
 	}
 
-	// 再来一局：重新开局给分后 restart，分数与流水重置。
+	// 再来一局：重新开局给分（确认落账）后 restart，分数与流水重置。
 	_, _ = f.svc.Join(ctx, room.Code, guest)
 	playing, _ := f.svc.Start(ctx, room.Code, host.ID)
-	if _, _, err := f.svc.Give(ctx, playing.Code, host.ID, guest.ID, 20, ""); err != nil {
-		t.Fatal(err)
-	}
+	f.giveConfirmed(t, playing.Code, host, guest, 20, TransferNormal)
 	restarted, err := f.svc.Restart(ctx, room.Code, host.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -362,9 +458,8 @@ func TestLeaveDuringPlayingRequiresSettlement(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	room, host, guest := f.startGame(t)
-	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 10, ""); err != nil {
-		t.Fatal(err)
-	}
+	// 确认落账后 guest 分数才变动。
+	f.giveConfirmed(t, room.Code, host, guest, 10, TransferNormal)
 	// 进行中有分数变动，成员不能直接退。
 	if _, err := f.svc.Leave(ctx, room.Code, guest.ID); !errors.Is(err, ErrPlayerHasScore) {
 		t.Fatalf("有分数时退房应要求先结算，实际 %v", err)
@@ -381,10 +476,8 @@ func TestUpdateStartScoreKeepsNet(t *testing.T) {
 	f := setup(t)
 	room, host, guest := f.startGame(t)
 
-	// 房主给牌友 30：房主 70（净 -30），牌友 130（净 +30）。
-	if _, _, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 30, TransferNormal); err != nil {
-		t.Fatal(err)
-	}
+	// 房主给牌友 30（确认落账）：房主 70（净 -30），牌友 130（净 +30）。
+	f.giveConfirmed(t, room.Code, host, guest, 30, TransferNormal)
 
 	// 起始分 100 → 200：每人 +100，当前分变了但净分不变。
 	updated, err := f.svc.UpdateStartScore(ctx, room.Code, host.ID, 200)
@@ -441,7 +534,7 @@ func TestUpdateStartScoreBeforeStart(t *testing.T) {
 	}
 }
 
-// 给分可以带特效类型，未知类型回落 normal。
+// 给分可以带特效类型，未知类型回落 normal（pending 阶段类型即保留）。
 func TestGiveWithEffectTypes(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
@@ -476,5 +569,38 @@ func TestUpdateStartScoreAfterSettleRejected(t *testing.T) {
 	}
 	if _, err := f.svc.UpdateStartScore(ctx, room.Code, host.ID, 200); !errors.Is(err, ErrRoundSettled) {
 		t.Fatalf("已结算改起始分应拒绝，实际 %v", err)
+	}
+}
+
+func TestPendingTransferDoesNotChangeScore(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	room, host, guest := f.startGame(t)
+	// 发起后保持 pending：双方分数都不变。
+	_, tr, err := f.svc.Give(ctx, room.Code, host.ID, guest.ID, 40, TransferNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, err := f.svc.Get(ctx, room.Code, host.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range cur.Players {
+		if p.Score != 100 {
+			t.Fatalf("pending 阶段分数应保持 100，玩家 %d 实际 %d", p.UserID, p.Score)
+		}
+	}
+	// 收款方在待确认列表能看到这笔。
+	pending, err := f.svc.ListPending(ctx, room.Code, guest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0].ID != tr.ID || pending[0].Status != TransferPending {
+		t.Fatalf("待确认列表异常: %+v", pending)
+	}
+	// 非收款方看不到。
+	others, err := f.svc.ListPending(ctx, room.Code, host.ID)
+	if err != nil || len(others) != 0 {
+		t.Fatalf("付款方不应有待确认，实际 %v", others)
 	}
 }

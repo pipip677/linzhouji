@@ -243,15 +243,10 @@ func (s *Service) Give(ctx context.Context, code string, fromID, toID int64, amo
 		if _, err := s.store.GetPlayerTx(ctx, tx, row.id, toID); err != nil {
 			return ErrNotPlayer
 		}
+		// 只生成 pending 记录，不立即改分；待收款方 Confirm 后才落账。
 		id, err := s.store.InsertTransferTx(ctx, tx, row.id, fromID, toID, amount,
-			typ, sql.NullInt64{}, s.now())
+			typ, TransferPending, sql.NullInt64{}, s.now())
 		if err != nil {
-			return err
-		}
-		if err := s.store.UpdateScoreTx(ctx, tx, row.id, fromID, -amount); err != nil {
-			return err
-		}
-		if err := s.store.UpdateScoreTx(ctx, tx, row.id, toID, amount); err != nil {
 			return err
 		}
 		transferID = id
@@ -271,6 +266,87 @@ func (s *Service) Give(ctx context.Context, code string, fromID, toID int64, amo
 	return room, &tr, nil
 }
 
+// Confirm 收款方确认一笔 pending 转账：状态置 confirmed 并真正调整双方分数。
+func (s *Service) Confirm(ctx context.Context, code string, userID, recordID int64) (*Room, *Transfer, error) {
+	var confirmed Transfer
+	err := s.withTx(ctx, func(tx DBTX) error {
+		row, err := s.loadActiveTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		if err := assertPlaying(row); err != nil {
+			return err
+		}
+		rec, err := s.store.GetTransferTx(ctx, tx, row.id, recordID)
+		if err != nil {
+			return err
+		}
+		if rec.ToUserID != userID {
+			return ErrOnlyPayeeConfirm
+		}
+		if rec.Status != TransferPending {
+			return ErrTransferState
+		}
+		if err := s.store.UpdateTransferStatusTx(ctx, tx, row.id, recordID, TransferConfirmed); err != nil {
+			return err
+		}
+		if err := s.store.UpdateScoreTx(ctx, tx, row.id, rec.FromUserID, -rec.Amount); err != nil {
+			return err
+		}
+		if err := s.store.UpdateScoreTx(ctx, tx, row.id, rec.ToUserID, rec.Amount); err != nil {
+			return err
+		}
+		confirmed = rec
+		confirmed.Status = TransferConfirmed
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	room, err := s.Get(ctx, code, userID)
+	return room, &confirmed, err
+}
+
+// Reject 收款方拒收一笔 pending 转账：状态置 rejected，双方分数不变。
+func (s *Service) Reject(ctx context.Context, code string, userID, recordID int64) (*Room, error) {
+	err := s.withTx(ctx, func(tx DBTX) error {
+		row, err := s.loadActiveTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		if err := assertPlaying(row); err != nil {
+			return err
+		}
+		rec, err := s.store.GetTransferTx(ctx, tx, row.id, recordID)
+		if err != nil {
+			return err
+		}
+		if rec.ToUserID != userID {
+			return ErrOnlyPayeeConfirm
+		}
+		if rec.Status != TransferPending {
+			return ErrTransferState
+		}
+		return s.store.UpdateTransferStatusTx(ctx, tx, row.id, recordID, TransferRejected)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, code, userID)
+}
+
+// ListPending 查当前用户作为收款方待确认的转账。
+func (s *Service) ListPending(ctx context.Context, code string, userID int64) ([]Transfer, error) {
+	row, err := s.store.GetByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.store.GetPlayerTx(ctx, s.store.DB(), row.id, userID); err != nil {
+		return nil, ErrNotPlayer
+	}
+	return s.store.ListPendingForUserTx(ctx, s.store.DB(), row.id, userID)
+}
+
 // Reverse 原收款人发起冲正，生成一笔反向流水并回滚分数。
 func (s *Service) Reverse(ctx context.Context, code string, playerID, recordID int64) (*Room, error) {
 	err := s.withTx(ctx, func(tx DBTX) error {
@@ -285,6 +361,10 @@ func (s *Service) Reverse(ctx context.Context, code string, playerID, recordID i
 		if err != nil {
 			return err
 		}
+		// 只能冲正已经确认落账的转账；pending/rejected 不参与。
+		if rec.Status != TransferConfirmed {
+			return ErrTransferState
+		}
 		if rec.ReverseOfID != 0 {
 			return ErrReverseSelf
 		}
@@ -298,8 +378,10 @@ func (s *Service) Reverse(ctx context.Context, code string, playerID, recordID i
 		if rec.ToUserID != playerID {
 			return ErrOnlyPayeeReverse
 		}
+		// 冲正本身是对已落账记录的纠正，直接 confirmed 并即时改分。
 		id, err := s.store.InsertTransferTx(ctx, tx, row.id, playerID, rec.FromUserID,
-			rec.Amount, TransferNormal, sql.NullInt64{Int64: recordID, Valid: true}, s.now())
+			rec.Amount, TransferNormal, TransferConfirmed,
+			sql.NullInt64{Int64: recordID, Valid: true}, s.now())
 		if err != nil {
 			return err
 		}
