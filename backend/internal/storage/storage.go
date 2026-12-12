@@ -94,15 +94,35 @@ func Migrate(ctx context.Context, db *sql.DB, mods []modules.Module) error {
 	}
 
 	for _, mod := range mods {
-		version := "module/" + mod.Name() + "/init"
-		if applied[version] {
-			continue
+		// init：模块首次建表，已应用则跳过。
+		initVersion := "module/" + mod.Name() + "/init"
+		if !applied[initVersion] {
+			if err := mod.Migrate(ctx, tx); err != nil {
+				return fmt.Errorf("模块 %s 迁移: %w", mod.Name(), err)
+			}
+			if err := markApplied(ctx, tx, initVersion, now); err != nil {
+				return err
+			}
 		}
-		if err := mod.Migrate(ctx, tx); err != nil {
-			return fmt.Errorf("模块 %s 迁移: %w", mod.Name(), err)
-		}
-		if err := markApplied(ctx, tx, version, now); err != nil {
-			return err
+
+		// 增量迁移：实现 VersionedMigrator 的模块按版本顺序执行，幂等。
+		if vm, ok := mod.(modules.VersionedMigrator); ok {
+			for _, m := range vm.ExtraMigrations() {
+				mv := "module/" + mod.Name() + "/" + m.Version
+				if applied[mv] {
+					continue
+				}
+				if m.Func != nil {
+					if err := m.Func(ctx, tx); err != nil {
+						return fmt.Errorf("模块 %s 增量迁移 %s: %w", mod.Name(), m.Version, err)
+					}
+				} else if _, err := tx.ExecContext(ctx, m.SQL); err != nil {
+					return fmt.Errorf("模块 %s 增量迁移 %s: %w", mod.Name(), m.Version, err)
+				}
+				if err := markApplied(ctx, tx, mv, now); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return tx.Commit()

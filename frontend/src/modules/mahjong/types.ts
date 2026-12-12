@@ -10,6 +10,9 @@ export interface MjPlayer {
   isHost: boolean
 }
 
+// 转账确认状态：pending=待收款方确认（未改分）；confirmed=已确认；rejected=已拒收。
+export type MjTransferStatus = 'pending' | 'confirmed' | 'rejected'
+
 export interface MjRecord {
   id: number
   roomId: string
@@ -20,6 +23,7 @@ export interface MjRecord {
   amount: number
   type: string
   reverseOf: number | null
+  status: MjTransferStatus
   ts: number
 }
 

@@ -36,6 +36,8 @@ message MahjongTransfer {
   string type = 5;          // normal | dragon | persimmon | bomb | wealth（后四者为全屏特效）
   int64 reverse_of_id = 6;  // 冲正关联的原流水 id，0 表示非冲正
   int64 created_at = 7;
+  // pending=待收款方确认（未改分）；confirmed=已确认落账；rejected=已拒收。
+  string status = 8;
 }
 
 message MahjongRoom {
@@ -94,6 +96,15 @@ message GivePointsRequest {
   int64 to_user_id = 2;
   int64 amount = 3;
   string type = 4;
+}
+
+// 转账确认/拒收：收款方操作，仅 pending 流水可执行。
+message TransferActionRequest {
+  int64 transfer_id = 1;
+}
+
+message ListPendingTransfersResponse {
+  repeated MahjongTransfer pending = 1;
 }
 
 message ReverseTransferRequest {

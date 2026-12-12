@@ -77,6 +77,23 @@
       </view>
     </view>
 
+    <!-- 待我确认的收款：A 给分后 B 在这里确认/拒收，确认前不改分 -->
+    <view v-if="pendingIncoming.length" class="mj-card pending-transfer">
+      <view class="pt-head">
+        <text class="pt-title">🔔 待你确认的收款（{{ pendingIncoming.length }}）</text>
+      </view>
+      <view v-for="r in pendingIncoming" :key="r.id" class="pt-item">
+        <view class="pt-info">
+          <text class="pt-from">{{ r.fromName }}</text>
+          <text class="pt-amount">给你 {{ r.amount }} 分<text v-if="r.type === 'dragon'" class="pt-dragon"> 🐉</text></text>
+        </view>
+        <view class="pt-actions">
+          <view class="mj-btn pt-confirm" @click="confirmOne(r)">确认收款</view>
+          <view class="pt-reject" @click="rejectOne(r)">拒收</view>
+        </view>
+      </view>
+    </view>
+
     <!-- 流水 -->
     <view class="records">
       <view class="rec-head">
@@ -87,7 +104,7 @@
         v-for="r in recordsDesc"
         :key="r.id"
         class="rec mj-card"
-        :class="{ 'rec-fx': r.type !== 'normal', reverse: r.reverseOf }"
+        :class="{ 'rec-fx': r.type !== 'normal', reverse: r.reverseOf, dim: r.status === 'pending' || r.status === 'rejected' }"
         @click="tapRecord(r)"
       >
         <view class="rec-top">
@@ -98,6 +115,8 @@
           <text v-if="r.type !== 'normal'" class="fx-badge" :class="'fx-badge-' + r.type">{{ fxLabel(r.type) }}</text>
           <text v-else class="rec-kind">普通</text>
           <text v-if="r.reverseOf" class="reverse-badge">↩ 冲正</text>
+          <text v-if="r.status === 'pending'" class="status-badge pending">待确认</text>
+          <text v-else-if="r.status === 'rejected'" class="status-badge rejected">已拒收</text>
           <text class="rec-time">{{ fmtTime(r.ts) }}</text>
         </view>
       </view>
@@ -157,6 +176,8 @@ import {
   getActiveRoomId,
   setActiveRoomId,
   givePoints,
+  confirmTransfer,
+  rejectTransfer,
   reverseTransfer,
   startRoom,
   renamePlayer,
@@ -227,6 +248,13 @@ export default {
     // 房主发起、等待任意一名玩家确认的结算请求
     pendingSettle(): MjPending | null {
       return this.room ? this.room.pendingSettlement || null : null
+    },
+    // 待「我」确认的收款（我是收款方且状态 pending）。
+    pendingIncoming(): MjRecord[] {
+      if (!this.room) return []
+      return this.room.records.filter(
+        (r: MjRecord) => r.status === 'pending' && r.to === this.me.playerId,
+      )
     },
     // 待确认的转账明细，直接展示在横幅上，玩家不用再弹窗核对
     pendingDetail(): string {
@@ -355,6 +383,8 @@ export default {
       room.records.forEach((r: MjRecord) => {
         if (this.seen[r.id]) return
         this.seen[r.id] = true
+        // 只有已确认落账的收款才弹到账/龙特效；pending 待确认不触发。
+        if (r.status !== 'confirmed') return
         if (r.to === this.me.playerId && r.from !== this.me.playerId) {
           if (EFFECT_TYPES.includes(r.type as (typeof EFFECT_TYPES)[number])) {
             playEffect({ type: r.type, fromName: r.fromName, amount: r.amount })
@@ -421,15 +451,47 @@ export default {
         store.room = room
         room.records.forEach(r => (this.seen[r.id] = true))
         this.sheet.show = false
-        const t = type === 'dragon' ? '🐉 已转出！' : '已转出'
+        // 新模型：只生成待确认转账，分数等对方确认后才变动。
+        const t = type === 'dragon' ? '🐉 已发起，等对方确认' : '已发起，等对方确认收款'
         uni.showToast({ title: t, icon: 'none' })
       } catch (e) {
         uni.showToast({ title: (e as Error).message || '给分失败', icon: 'none' })
       }
     },
+    async confirmOne(r: MjRecord) {
+      try {
+        const { room } = await confirmTransfer({ roomId: this.roomId, transferId: r.id })
+        store.room = room
+        uni.showToast({ title: `已确认收款 ${r.amount} 分`, icon: 'success' })
+      } catch (e) {
+        uni.showToast({ title: (e as Error).message || '确认失败', icon: 'none' })
+      }
+    },
+    rejectOne(r: MjRecord) {
+      uni.showModal({
+        title: '拒收转账',
+        content: `拒收 ${r.fromName} 的 ${r.amount} 分？双方分数不变。`,
+        confirmText: '拒收',
+        confirmColor: '#d94b4b',
+        success: async (res) => {
+          if (!res.confirm) return
+          try {
+            const room = await rejectTransfer({ roomId: this.roomId, transferId: r.id })
+            store.room = room
+            uni.showToast({ title: '已拒收', icon: 'none' })
+          } catch (e) {
+            uni.showToast({ title: (e as Error).message || '拒收失败', icon: 'none' })
+          }
+        },
+      })
+    },
     tapRecord(r: MjRecord) {
       const ops: string[] = []
-      if (this.room && this.room.status === 'playing' && !this.pendingSettle && r.to === this.me.playerId && !r.reverseOf) {
+      // 只有已确认落账的收款才能冲正；pending/rejected 不提供该操作。
+      if (
+        this.room && this.room.status === 'playing' && !this.pendingSettle &&
+        r.status === 'confirmed' && r.to === this.me.playerId && !r.reverseOf
+      ) {
         ops.push(`↩ 反向转一笔（${r.amount} 分）`)
       }
       ops.push('复制该笔')
@@ -472,7 +534,10 @@ export default {
       })
     },
     async start() {
-      if (this.playerCount < 2) return
+      if (this.playerCount < 2) {
+        uni.showToast({ title: `至少 2 人才能开局，当前 ${this.playerCount} 人`, icon: 'none' })
+        return
+      }
       try {
         const room = await startRoom({ roomId: this.roomId, hostId: this.me.playerId })
         store.room = room
@@ -1181,5 +1246,85 @@ export default {
 .loading-txt {
   color: #9aa7a0;
   font-size: 28rpx;
+}
+
+/* ===== 待确认收款横幅 ===== */
+.pending-transfer {
+  margin-bottom: 24rpx;
+  border: 2rpx solid #f6c453;
+  background: linear-gradient(90deg, #fff9ec, #ffffff);
+}
+.pt-head {
+  margin-bottom: 16rpx;
+}
+.pt-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #8a6d1d;
+}
+.pt-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 0;
+  border-top: 2rpx solid #f3ead0;
+}
+.pt-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.pt-from {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1f2d26;
+}
+.pt-amount {
+  font-size: 26rpx;
+  color: #5b7a6c;
+}
+.pt-dragon {
+  color: #c07f15;
+}
+.pt-actions {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  flex-shrink: 0;
+}
+.pt-confirm {
+  height: 72rpx;
+  min-width: 168rpx;
+  padding: 0 24rpx;
+  font-size: 28rpx;
+}
+.pt-reject {
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 24rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  color: #d94b4b;
+  background: #fdeceb;
+}
+
+/* 流水状态徽章 */
+.status-badge {
+  font-size: 20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  margin-right: 8rpx;
+}
+.status-badge.pending {
+  color: #8a6d1d;
+  background: #fff3d0;
+}
+.status-badge.rejected {
+  color: #d94b4b;
+  background: #fdeceb;
+}
+/* 待确认/已拒收流水弱化 */
+.rec.dim {
+  opacity: 0.55;
 }
 </style>

@@ -28,6 +28,9 @@ func (s *Server) RegisterRoutes(mux modules.Router) {
 	mux.Handle("POST /v1/mahjong/rooms/{code}/join", s.handleJoin())
 	mux.Handle("POST /v1/mahjong/rooms/{code}/start", s.handleStart())
 	mux.Handle("POST /v1/mahjong/rooms/{code}/transfers", s.handleGive())
+	mux.Handle("POST /v1/mahjong/rooms/{code}/transfers/{id}/confirm", s.handleConfirm())
+	mux.Handle("POST /v1/mahjong/rooms/{code}/transfers/{id}/reject", s.handleReject())
+	mux.Handle("GET /v1/mahjong/rooms/{code}/transfers/pending", s.handlePending())
 	mux.Handle("POST /v1/mahjong/rooms/{code}/transfers/{id}/reverse", s.handleReverse())
 	mux.Handle("PUT /v1/mahjong/rooms/{code}/start-score", s.handleUpdateStart())
 	mux.Handle("PUT /v1/mahjong/rooms/{code}/players/{uid}/nickname", s.handleRename())
@@ -167,6 +170,61 @@ func (s *Server) handleReverse() http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, room)
+	})
+}
+
+// parseTransferID 统一解析路径里的流水 id。
+func parseTransferID(req *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(req.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+func (s *Server) handleConfirm() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		me := auth.MustCurrentUser(req.Context())
+		id, ok := parseTransferID(req)
+		if !ok {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "流水 id 非法"})
+			return
+		}
+		room, tr, err := s.svc.Confirm(req.Context(), req.PathValue("code"), me.ID, id)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"room": room, "transfer": tr})
+	})
+}
+
+func (s *Server) handleReject() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		me := auth.MustCurrentUser(req.Context())
+		id, ok := parseTransferID(req)
+		if !ok {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "流水 id 非法"})
+			return
+		}
+		room, err := s.svc.Reject(req.Context(), req.PathValue("code"), me.ID, id)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, room)
+	})
+}
+
+func (s *Server) handlePending() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		me := auth.MustCurrentUser(req.Context())
+		list, err := s.svc.ListPending(req.Context(), req.PathValue("code"), me.ID)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"pending": list})
 	})
 }
 
@@ -375,8 +433,10 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotPlayer):
 		apperr.Write(w, apperr.ErrForbidden)
 	case errors.Is(err, ErrHostOnly), errors.Is(err, ErrOnlyPayeeReverse),
-		errors.Is(err, ErrNeedOtherConfirm):
+		errors.Is(err, ErrNeedOtherConfirm), errors.Is(err, ErrOnlyPayeeConfirm):
 		apperr.Write(w, apperr.ErrForbidden)
+	case errors.Is(err, ErrTransferState), errors.Is(err, ErrNoPendingTransfer):
+		apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: err.Error()})
 	case errors.Is(err, ErrRoomFull):
 		apperr.Write(w, apperr.ErrRoomFull)
 	case errors.Is(err, ErrAmountRange):

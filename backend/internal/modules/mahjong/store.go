@@ -269,11 +269,11 @@ func (s *Store) RemovePlayerTx(ctx context.Context, tx DBTX, roomID, userID int6
 
 // ---------- 流水 ----------
 
-func (s *Store) InsertTransferTx(ctx context.Context, tx DBTX, roomID, fromID, toID, amount int64, typ string, reverseOf sql.NullInt64, now int64) (int64, error) {
+func (s *Store) InsertTransferTx(ctx context.Context, tx DBTX, roomID, fromID, toID, amount int64, typ string, status TransferStatus, reverseOf sql.NullInt64, now int64) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO mj_records(room_id, from_user_id, to_user_id, amount, type, reverse_of_id, created_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?)`,
-		roomID, fromID, toID, amount, typ, reverseOf, now)
+		`INSERT INTO mj_records(room_id, from_user_id, to_user_id, amount, type, reverse_of_id, status, created_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+		roomID, fromID, toID, amount, typ, reverseOf, string(status), now)
 	if err != nil {
 		return 0, err
 	}
@@ -283,15 +283,48 @@ func (s *Store) InsertTransferTx(ctx context.Context, tx DBTX, roomID, fromID, t
 func (s *Store) GetTransferTx(ctx context.Context, tx DBTX, roomID, recordID int64) (Transfer, error) {
 	var t Transfer
 	var reverse sql.NullInt64
+	var status string
 	err := tx.QueryRowContext(ctx,
-		`SELECT id, from_user_id, to_user_id, amount, type, reverse_of_id, created_at
+		`SELECT id, from_user_id, to_user_id, amount, type, reverse_of_id, status, created_at
 		 FROM mj_records WHERE id = ? AND room_id = ?`, recordID, roomID).
-		Scan(&t.ID, &t.FromUserID, &t.ToUserID, &t.Amount, &t.Type, &reverse, &t.CreatedAt)
+		Scan(&t.ID, &t.FromUserID, &t.ToUserID, &t.Amount, &t.Type, &reverse, &status, &t.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Transfer{}, ErrNotFound
 	}
 	t.ReverseOfID = reverse.Int64
+	t.Status = TransferStatus(status)
 	return t, err
+}
+
+// UpdateTransferStatusTx 变更转账确认状态。
+func (s *Store) UpdateTransferStatusTx(ctx context.Context, tx DBTX, roomID, recordID int64, status TransferStatus) error {
+	res, err := tx.ExecContext(ctx,
+		`UPDATE mj_records SET status = ? WHERE id = ? AND room_id = ?`,
+		string(status), recordID, roomID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ListPendingForUserTx 查某玩家作为收款方、待其确认的转账。
+func (s *Store) ListPendingForUserTx(ctx context.Context, tx DBTX, roomID, userID int64) ([]Transfer, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, from_user_id, to_user_id, amount, type, reverse_of_id, status, created_at
+		 FROM mj_records WHERE room_id = ? AND to_user_id = ? AND status = 'pending'
+		 ORDER BY id`, roomID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanTransfers(rows)
 }
 
 // HasReverseOfTx 是否已有冲正指向某条流水。
@@ -313,33 +346,45 @@ func (s *Store) ListRecords(ctx context.Context, roomID, cursor int64, limit int
 		limit = 20
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, from_user_id, to_user_id, amount, type, reverse_of_id, created_at
+		`SELECT id, from_user_id, to_user_id, amount, type, reverse_of_id, status, created_at
 		 FROM mj_records WHERE room_id = ? AND (? = 0 OR id < ?)
 		 ORDER BY id DESC LIMIT ?`, roomID, cursor, cursor, limit)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	out := make([]Transfer, 0, limit)
-	var minID int64
-	for rows.Next() {
-		var t Transfer
-		var reverse sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.FromUserID, &t.ToUserID, &t.Amount, &t.Type, &reverse, &t.CreatedAt); err != nil {
-			return nil, 0, err
-		}
-		t.ReverseOfID = reverse.Int64
-		out = append(out, t)
-		minID = t.ID
-	}
-	if err := rows.Err(); err != nil {
+	out, err := scanTransfers(rows)
+	if err != nil {
 		return nil, 0, err
 	}
 	var next int64
 	if len(out) == limit {
-		next = minID
+		next = out[len(out)-1].ID
 	}
 	return out, next, nil
+}
+
+// scanTransfers 扫描多行流水（统一含 status 列）。
+func scanTransfers(rows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Err() error
+	Close() error
+}) ([]Transfer, error) {
+	out := make([]Transfer, 0, 8)
+	for rows.Next() {
+		var t Transfer
+		var reverse sql.NullInt64
+		var status string
+		if err := rows.Scan(&t.ID, &t.FromUserID, &t.ToUserID, &t.Amount,
+			&t.Type, &reverse, &status, &t.CreatedAt); err != nil {
+			return nil, err
+		}
+		t.ReverseOfID = reverse.Int64
+		t.Status = TransferStatus(status)
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }
 
 func isUniqueViolation(err error) bool {

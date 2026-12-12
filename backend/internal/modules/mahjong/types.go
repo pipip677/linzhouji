@@ -21,6 +21,16 @@ const (
 	TransferWealth    = "wealth"
 )
 
+// TransferStatus 转账确认状态。
+// pending=待收款方确认（未改分）；confirmed=已确认（已改分）；rejected=已拒收。
+type TransferStatus string
+
+const (
+	TransferPending   TransferStatus = "pending"
+	TransferConfirmed TransferStatus = "confirmed"
+	TransferRejected  TransferStatus = "rejected"
+)
+
 // Player 房间玩家。
 type Player struct {
 	UserID   int64  `json:"userId"`
@@ -34,13 +44,14 @@ type Player struct {
 
 // Transfer 转分流⽔。
 type Transfer struct {
-	ID          int64  `json:"id"`
-	FromUserID  int64  `json:"fromUserId"`
-	ToUserID    int64  `json:"toUserId"`
-	Amount      int64  `json:"amount"`
-	Type        string `json:"type"`
-	ReverseOfID int64  `json:"reverseOfId"`
-	CreatedAt   int64  `json:"createdAt"`
+	ID          int64          `json:"id"`
+	FromUserID  int64          `json:"fromUserId"`
+	ToUserID    int64          `json:"toUserId"`
+	Amount      int64          `json:"amount"`
+	Type        string         `json:"type"`
+	ReverseOfID int64          `json:"reverseOfId"`
+	Status      TransferStatus `json:"status"`
+	CreatedAt   int64          `json:"createdAt"`
 }
 
 // PendingSettlement 房主发起、待其他玩家确认的结算预览。

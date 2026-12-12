@@ -42,7 +42,11 @@ CREATE TABLE IF NOT EXISTS mj_records (
     amount          INTEGER NOT NULL,               -- 正整数转分
     type            TEXT NOT NULL DEFAULT 'normal', -- normal|dragon
     reverse_of_id   INTEGER,                         -- 冲正关联原流水，无则 NULL
+    -- pending=待收款方确认（未改分）；confirmed=已确认改分；rejected=已拒收。
+    -- 历史数据与冲正流水默认 confirmed。
+    status          TEXT NOT NULL DEFAULT 'pending',
     created_at      INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_mj_records_room ON mj_records(room_id);
+CREATE INDEX IF NOT EXISTS idx_mj_records_status ON mj_records(room_id, status);

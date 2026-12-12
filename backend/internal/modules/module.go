@@ -29,6 +29,22 @@ type Module interface {
 	RegisterRoutes(r Router)
 }
 
+// Migration 模块的一条增量迁移，Version 在模块内唯一且单调。
+// 简单变更填 SQL；需要条件判断（如 SQLite 加列前探测列是否存在）时填 Func，
+// 二者取其一，Func 优先。
+type Migration struct {
+	Version string
+	SQL     string
+	Func    func(ctx context.Context, tx *sql.Tx) error
+}
+
+// VersionedMigrator 是可选接口：模块在 init 建表之后还需要增量演进
+// （如给已上线的表加列）时实现。storage 按 Version 顺序执行，
+// 已应用的版本记录到 schema_migrations，重复启动幂等。
+type VersionedMigrator interface {
+	ExtraMigrations() []Migration
+}
+
 // Info 模块广场下发项，对应 proto ModuleInfo。
 type Info struct {
 	ID        string `json:"id"`

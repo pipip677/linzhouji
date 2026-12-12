@@ -150,10 +150,99 @@ func TestHTTPGiveCannotForgeSender(t *testing.T) {
 	if rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, forge); rec.Code != http.StatusForbidden {
 		t.Fatalf("冒用他人身份转分应 403，实际 %d: %s", rec.Code, rec.Body.String())
 	}
-	// 不传 fromUserId 时按当前登录用户算，正常转分。
-	ok := `{"toUserId":` + itoa(env.guestID) + `,"amount":10}`
-	if rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, ok); rec.Code != http.StatusCreated {
+	// 不传 fromUserId 时按当前登录用户算，正常转分（生成 pending）。
+	valid := `{"toUserId":` + itoa(env.guestID) + `,"amount":10}`
+	if rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, valid); rec.Code != http.StatusCreated {
 		t.Fatalf("按登录用户转分应 201，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHTTPTransferConfirmReject(t *testing.T) {
+	env := newHTTPEnv(t)
+	rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms", env.hostTok, `{}`)
+	var room Room
+	_ = json.Unmarshal(rec.Body.Bytes(), &room)
+	_ = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/join", env.guestTok, "")
+	_ = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/start", env.hostTok, "")
+
+	// 房主发起一笔转账。
+	give := `{"fromUserId":` + itoa(env.hostID) + `,"toUserId":` + itoa(env.guestID) + `,"amount":30}`
+	rec = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, give)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("转账应 201，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var giveResp struct {
+		Transfer Transfer `json:"transfer"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &giveResp)
+	if giveResp.Transfer.Status != TransferPending {
+		t.Fatalf("新转账应为 pending，实际 %s", giveResp.Transfer.Status)
+	}
+
+	// 西家的待确认列表应有这笔。
+	pending := req(t, env, http.MethodGet, "/v1/mahjong/rooms/"+room.Code+"/transfers/pending", env.guestTok, "")
+	if pending.Code != http.StatusOK || !strings.Contains(pending.Body.String(), "pending") {
+		t.Fatalf("待确认列表异常: %d %s", pending.Code, pending.Body.String())
+	}
+
+	// 房主（付款方）不能确认。
+	bad := req(t, env, http.MethodPost,
+		"/v1/mahjong/rooms/"+room.Code+"/transfers/"+itoa(giveResp.Transfer.ID)+"/confirm", env.hostTok, "")
+	if bad.Code != http.StatusForbidden {
+		t.Fatalf("非收款方确认应 403，实际 %d", bad.Code)
+	}
+
+	// 西家确认 → 分数落账。
+	confirmResp := req(t, env, http.MethodPost,
+		"/v1/mahjong/rooms/"+room.Code+"/transfers/"+itoa(giveResp.Transfer.ID)+"/confirm", env.guestTok, "")
+	if confirmResp.Code != http.StatusOK {
+		t.Fatalf("收款方确认应 200，实际 %d: %s", confirmResp.Code, confirmResp.Body.String())
+	}
+	var confirmed struct {
+		Transfer Transfer `json:"transfer"`
+	}
+	_ = json.Unmarshal(confirmResp.Body.Bytes(), &confirmed)
+	if confirmed.Transfer.Status != TransferConfirmed {
+		t.Fatalf("确认后状态应为 confirmed，实际 %s", confirmed.Transfer.Status)
+	}
+
+	// 重复确认应 400（状态已非 pending）。
+	dup := req(t, env, http.MethodPost,
+		"/v1/mahjong/rooms/"+room.Code+"/transfers/"+itoa(giveResp.Transfer.ID)+"/confirm", env.guestTok, "")
+	if dup.Code != http.StatusBadRequest {
+		t.Fatalf("重复确认应 400，实际 %d", dup.Code)
+	}
+}
+
+func TestHTTPTransferRejectKeepsScore(t *testing.T) {
+	env := newHTTPEnv(t)
+	rec := req(t, env, http.MethodPost, "/v1/mahjong/rooms", env.hostTok, `{}`)
+	var room Room
+	_ = json.Unmarshal(rec.Body.Bytes(), &room)
+	_ = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/join", env.guestTok, "")
+	_ = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/start", env.hostTok, "")
+
+	give := `{"fromUserId":` + itoa(env.hostID) + `,"toUserId":` + itoa(env.guestID) + `,"amount":25}`
+	rec = req(t, env, http.MethodPost, "/v1/mahjong/rooms/"+room.Code+"/transfers", env.hostTok, give)
+	var giveResp struct {
+		Transfer Transfer `json:"transfer"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &giveResp)
+
+	// 西家拒收。
+	rj := req(t, env, http.MethodPost,
+		"/v1/mahjong/rooms/"+room.Code+"/transfers/"+itoa(giveResp.Transfer.ID)+"/reject", env.guestTok, "")
+	if rj.Code != http.StatusOK {
+		t.Fatalf("拒收应 200，实际 %d: %s", rj.Code, rj.Body.String())
+	}
+	// 房间分数仍为起始 100。
+	got := req(t, env, http.MethodGet, "/v1/mahjong/rooms/"+room.Code, env.guestTok, "")
+	var after Room
+	_ = json.Unmarshal(got.Body.Bytes(), &after)
+	for _, p := range after.Players {
+		if p.Score != 100 {
+			t.Fatalf("拒收后分数不应改变，玩家 %d 实际 %d", p.UserID, p.Score)
+		}
 	}
 }
 

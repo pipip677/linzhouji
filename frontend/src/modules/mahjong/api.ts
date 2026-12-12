@@ -35,6 +35,7 @@ interface GoTransfer {
   amount: number
   type: string
   reverseOfId: number
+  status: 'pending' | 'confirmed' | 'rejected'
   createdAt: number
 }
 interface GoSettlementItem {
@@ -99,6 +100,7 @@ function toRecord(r: GoTransfer, roomCode: string): MjRecord {
     amount: r.amount,
     type: r.type,
     reverseOf: r.reverseOfId || null,
+    status: r.status || 'confirmed', // 旧数据/异常回退按已确认处理
     ts: r.createdAt,
   }
 }
@@ -302,6 +304,36 @@ export async function givePoints(opts: {
   )
   const room = toRoom(res.room, [])
   return { room, record: toRecord(res.transfer, opts.roomId) }
+}
+
+// 收款方确认一笔 pending 转账，分数真正落账。
+export async function confirmTransfer(opts: {
+  roomId: string
+  transferId: number
+}): Promise<{ room: MjRoom; record: MjRecord }> {
+  const res = await http.post<{ room: GoRoom; transfer: GoTransfer }>(
+    `${BASE}/rooms/${opts.roomId}/transfers/${opts.transferId}/confirm`,
+  )
+  return { room: toRoom(res.room, []), record: toRecord(res.transfer, opts.roomId) }
+}
+
+// 收款方拒收一笔 pending 转账，双方分数不变。
+export async function rejectTransfer(opts: {
+  roomId: string
+  transferId: number
+}): Promise<MjRoom> {
+  const go = await http.post<GoRoom>(
+    `${BASE}/rooms/${opts.roomId}/transfers/${opts.transferId}/reject`,
+  )
+  return toRoom(go, [])
+}
+
+// 当前用户作为收款方、待确认的转账列表。
+export async function listPendingTransfers(roomId: string): Promise<MjRecord[]> {
+  const res = await http.get<{ pending: GoTransfer[] }>(
+    `${BASE}/rooms/${roomId}/transfers/pending`,
+  )
+  return res.pending.map((r) => toRecord(r, roomId))
 }
 
 export async function reverseTransfer(opts: {
