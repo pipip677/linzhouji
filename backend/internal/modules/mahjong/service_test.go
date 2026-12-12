@@ -104,6 +104,70 @@ func TestCreateAndJoin(t *testing.T) {
 	}
 }
 
+// TestListMyRoomsHistory 测试目的：验证通用历史页所需的麻将房间分类数据
+// 基本验证逻辑：房主和成员只看到自己参与的房间，角色与结束状态正确
+func TestListMyRoomsHistory(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	host := f.login(t, "房主")
+	guest := f.login(t, "牌友")
+
+	first, err := f.svc.CreateRoom(ctx, host, 4, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.svc.CreateRoom(ctx, host, 3, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Join(ctx, first.Code, guest); err != nil {
+		t.Fatal(err)
+	}
+
+	// 房主应看到两间房，最新创建的排在前面
+	hostRooms, _, err := f.svc.ListMyRooms(ctx, host.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hostRooms) != 2 || hostRooms[0].Code != second.Code {
+		t.Fatalf("房主历史异常: %+v", hostRooms)
+	}
+	if hostRooms[0].MyRole != "host" || hostRooms[0].MemberCount != 1 {
+		t.Fatalf("房主角色/人数异常: %+v", hostRooms[0])
+	}
+
+	// 成员只看到自己加入的房间
+	guestRooms, _, err := f.svc.ListMyRooms(ctx, guest.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(guestRooms) != 1 || guestRooms[0].Code != first.Code || guestRooms[0].MyRole != "member" {
+		t.Fatalf("成员历史异常: %+v", guestRooms)
+	}
+
+	// 未参与房间的用户不能看到任何历史
+	outsider := f.login(t, "路人")
+	outsiderRooms, _, err := f.svc.ListMyRooms(ctx, outsider.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outsiderRooms) != 0 {
+		t.Fatalf("非成员不应看到房间历史: %+v", outsiderRooms)
+	}
+
+	// 房主结束房间后，历史仍保留且状态变为 ended
+	if _, err := f.svc.Leave(ctx, first.Code, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	guestRooms, _, err = f.svc.ListMyRooms(ctx, guest.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(guestRooms) != 1 || guestRooms[0].Status != StatusEnded || guestRooms[0].ClosedAt == 0 {
+		t.Fatalf("结束房间历史异常: %+v", guestRooms)
+	}
+}
+
 func TestJoinRoomFull(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
@@ -187,7 +251,6 @@ func (f *fixture) giveConfirmed(t *testing.T, code string, from, to UserInfo, am
 	}
 	return *confirmed
 }
-
 
 func TestGiveTransfersScore(t *testing.T) {
 	ctx := context.Background()

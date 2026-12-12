@@ -51,6 +51,14 @@
 | POST | `/rooms/{code}/drink/records` | owner/admin | 记分，body=`CreateDrinkRecordRequest` | ✅ |
 | POST | `/rooms/{code}/drink/records/{id}/revoke` | owner/admin | 撤销（软删+审计），成功 204 | ✅ |
 
+## 4. 麻将记账模块（mahjong）
+
+| 方法 | 路径 | 权限 | 说明 | 状态 |
+| --- | --- | --- | --- | --- |
+| GET | `/mahjong/rooms?cursor=&limit=` | 登录用户 | 当前用户参与过的麻将房间摘要，倒序游标分页 | ✅ |
+
+历史接口只从 JWT 解析当前用户，不接受客户端传入的 `userId`；返回结果仅包含本人作为房主或成员参与的房间。
+
 记分校验规则（服务端强制）：
 
 1. `delta != 0`，绝对值 ≤ 100（防误触/刷接口），否则 `INVALID_DELTA`
@@ -59,7 +67,7 @@
 4. 写成功 → 房间 version+1 → 审计 `drink_record_added`（WS 广播在 realtime 分支接入）
 5. 撤销为软删（`revoked/revoked_by/revoked_at`），统计自动排除，重复撤销返回 `RECORD_REVOKED`
 
-## 4. WebSocket
+## 5. WebSocket
 
 - 握手：`wss://mingli.bond/linzhouji/ws?token=<JWT>`，nginx 需透传
   `Upgrade/Connection` 头
@@ -86,7 +94,7 @@
 - 服务端 25s 发一次 ping，客户端 30s 无消息发 heartbeat；连续失败由客户端重连
 - 收到事件先比对 `version`：不连续立即 `GET /rooms/{code}` 全量对账
 
-## 5. 错误码表（apperr）
+## 6. 错误码表（apperr）
 
 | code | HTTP | 触发场景 |
 | --- | --- | --- |
@@ -105,7 +113,7 @@
 | `RECORD_REVOKED` | 409 | 流水已撤销，重复操作 |
 | `INTERNAL` | 500 | 未预期错误，带 request_id |
 
-## 6. 版本与兼容
+## 7. 版本与兼容
 
 - URL 带 `/v1`，破坏性变更走 `/v2` 并行；字段只增不删，废弃字段保留一个版本周期
 - proto 与 JSON 字段同名（camelCase），客户端 TS 类型由契约文档手写维护，
