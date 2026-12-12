@@ -9,19 +9,19 @@
     {
       "path": "pages/room/join",
       "style": {
-        "navigationBarTitleText": "进入酒局"
+        "navigationBarTitleText": "加入房间"
       }
     },
     {
       "path": "pages/room/detail",
       "style": {
-        "navigationBarTitleText": "酒局详情"
+        "navigationBarTitleText": "房间详情"
       }
     },
     {
       "path": "pages/mine/index",
       "style": {
-        "navigationBarTitleText": "我的"
+        "navigationBarTitleText": "我的房间"
       }
     },
     {
