@@ -71,7 +71,13 @@
 2. `allow_debt=false` 时，写入后目标余额必须 ≥ 0，否则返回 `DEBT_NOT_ALLOWED`
 3. 目标用户必须是本房间成员，否则 `MEMBER_NOT_FOUND`；操作者非 owner/admin 返回 `FORBIDDEN`
 4. 写成功 → 房间 version+1 → 审计 `drink_record_added`（WS 广播在 realtime 分支接入）
-5. 撤销为软删（`revoked/revoked_by/revoked_at`），统计自动排除，重复撤销返回 `RECORD_REVOKED`
+5. 新增 `kind` 字段：省略或 `score` 为普通记分；`bottle` 为划掉一瓶，客户端 `delta` 须省略或为 0，后端按房间 `bottleSize` 写入对应负数，支持 1–1000 的换算率，不受普通单笔 100 个限制
+   - 请求示例：`{"targetUserId":123,"kind":"bottle"}`
+   - 响应示例（20 个/瓶）：`{"id":8,"roomCode":"ABC234","targetUserId":123,"targetNickname":"老张","delta":-20,"operatorUserId":1,"operatorNickname":"房主","remark":"","revoked":false,"createdAt":1797200000,"kind":"bottle"}`
+   - 未知类型或划瓶时指定非零 delta 返回 `BAD_REQUEST`；欠账规则、成员校验、权限与归档限制沿用普通记分
+   - 总账单按 ID 从小到大累计有效记录，初始余额只加一次；划瓶显示横线与扣减后的结余，已撤销记录仅在操作日志保留
+   - 页面通过已有游标接口读取全部流水，不能只用最近一页生成总账单
+6. 撤销为软删（`revoked/revoked_by/revoked_at`），统计自动排除，重复撤销返回 `RECORD_REVOKED`
 
 ## 5. WebSocket
 

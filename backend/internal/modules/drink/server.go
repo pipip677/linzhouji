@@ -33,6 +33,7 @@ type createRecordRequest struct {
 	TargetUserID int64  `json:"targetUserId"`
 	Delta        int32  `json:"delta"`
 	Remark       string `json:"remark"`
+	Kind         string `json:"kind"`
 }
 
 type recordsResponse struct {
@@ -58,6 +59,7 @@ func (s *Server) handleCreateRecord() http.Handler {
 			return
 		}
 		record, err := s.svc.CreateRecord(req.Context(), code, user.ID, CreateRecordInput{
+			Kind:         in.Kind,
 			TargetUserID: in.TargetUserID,
 			Delta:        in.Delta,
 			Remark:       in.Remark,

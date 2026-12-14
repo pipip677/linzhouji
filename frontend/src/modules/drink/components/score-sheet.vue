@@ -11,7 +11,7 @@
         :disabled="saving"
         @click="direction = 1"
       >
-        喝了 · 加分
+        记账 · 累加
       </UiButton>
       <UiButton
         :variant="direction === -1 ? 'primary' : 'secondary'"

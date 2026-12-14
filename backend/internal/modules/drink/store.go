@@ -36,15 +36,16 @@ type recordRow struct {
 	revokedBy      sql.NullInt64
 	revokedAt      sql.NullInt64
 	createdAt      int64
+	kind           string
 }
 
 // InsertRecordTx 写入一条流水并返回自增 id。
 func (s *Store) InsertRecordTx(ctx context.Context, tx DBTX, roomID int64, in CreateRecordInput, operatorID, now int64) (int64, error) {
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO drink_records
-		   (room_id, target_user_id, delta, operator_user_id, remark, revoked, created_at)
-		 VALUES(?, ?, ?, ?, ?, 0, ?)`,
-		roomID, in.TargetUserID, in.Delta, operatorID, in.Remark, now)
+		   (room_id, target_user_id, delta, operator_user_id, remark, revoked, created_at, kind)
+		 VALUES(?, ?, ?, ?, ?, 0, ?, ?)`,
+		roomID, in.TargetUserID, in.Delta, operatorID, in.Remark, now, in.Kind)
 	if err != nil {
 		return 0, err
 	}
@@ -57,10 +58,10 @@ func (s *Store) GetRecordTx(ctx context.Context, tx DBTX, roomID, recordID int64
 	var revoked int
 	err := tx.QueryRowContext(ctx,
 		`SELECT id, room_id, target_user_id, delta, operator_user_id, remark,
-		        revoked, revoked_by, revoked_at, created_at
+		        revoked, revoked_by, revoked_at, created_at, kind
 		 FROM drink_records WHERE id = ? AND room_id = ?`, recordID, roomID).
 		Scan(&r.id, &r.roomID, &r.targetUserID, &r.delta, &r.operatorUserID,
-			&r.remark, &revoked, &r.revokedBy, &r.revokedAt, &r.createdAt)
+			&r.remark, &revoked, &r.revokedBy, &r.revokedAt, &r.createdAt, &r.kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return recordRow{}, ErrRecordNotFound
 	}
@@ -136,7 +137,7 @@ func (s *Store) ListRecords(ctx context.Context, roomID int64, cursor int64, lim
 	args := []any{roomID, cursor, cursor, limit}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, room_id, target_user_id, delta, operator_user_id, remark,
-		        revoked, revoked_by, revoked_at, created_at
+		        revoked, revoked_by, revoked_at, created_at, kind
 		 FROM drink_records
 		 WHERE room_id = ? AND (? = 0 OR id < ?)
 		 ORDER BY id DESC LIMIT ?`, args...)
@@ -151,7 +152,7 @@ func (s *Store) ListRecords(ctx context.Context, roomID int64, cursor int64, lim
 		var r recordRow
 		var revoked int
 		if err := rows.Scan(&r.id, &r.roomID, &r.targetUserID, &r.delta, &r.operatorUserID,
-			&r.remark, &revoked, &r.revokedBy, &r.revokedAt, &r.createdAt); err != nil {
+			&r.remark, &revoked, &r.revokedBy, &r.revokedAt, &r.createdAt, &r.kind); err != nil {
 			return nil, 0, err
 		}
 		r.revoked = revoked == 1
