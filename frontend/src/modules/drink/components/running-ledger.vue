@@ -1,6 +1,10 @@
 <template>
   <view class="ledger-frame">
-    <scroll-view scroll-x class="ledger-scroll">
+    <scroll-view
+      scroll-x
+      class="ledger-scroll"
+      :scroll-into-view="focusMember ? `ledger-member-${focusMember}` : ''"
+    >
       <view
         class="ledger-table"
         :style="{ width: `${Math.max(ledgers.length * 224, 640)}rpx` }"
@@ -9,6 +13,8 @@
           v-for="ledger in ledgers"
           :key="ledger.member.userId"
           class="ledger-column"
+          :id="`ledger-member-${ledger.member.userId}`"
+          :class="{ focused: focusMember === ledger.member.userId }"
         >
           <view class="column-head">
             <UiAvatar
@@ -96,6 +102,7 @@ import UiButton from '@/components/ui/ui-button.vue'
 import { buildLedger } from '@/modules/drink/ledger'
 import type { DrinkRecord, MemberScore } from '@/types/api'
 const props = defineProps<{
+  focusMember?: number
   members: MemberScore[]
   records: DrinkRecord[]
   initialScore: number
@@ -112,6 +119,9 @@ const ledgers = computed(() =>
 )
 </script>
 <style scoped>
+.focused {
+  background: #f4f8f4;
+}
 .ledger-frame {
   overflow: hidden;
   border: 1px solid var(--ui-border);

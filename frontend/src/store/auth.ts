@@ -29,31 +29,51 @@ async function doLogin(nickname: string): Promise<LoginResult> {
   return result
 }
 
+let initialization: Promise<void> | null = null
+let loginPromise: Promise<User> | null = null
+
 export function useAuth() {
-  const isLoggedIn = computed(() => !!getToken())
+  const isLoggedIn = computed(() => !!state.user || !!getToken())
 
   // 启动时若本地有 token，回查用户信息。
   async function init(): Promise<void> {
+    if (initialization) return initialization
     if (state.initialized) return
     state.initialized = true
-    if (!getToken()) return
+    initialization = (async () => {
+      if (!getToken()) return
+      try {
+        state.user = await fetchMe()
+      } catch {
+        state.user = null
+      }
+    })()
     try {
-      state.user = await fetchMe()
-    } catch {
-      state.user = null
+      await initialization
+    } finally {
+      initialization = null
     }
   }
 
-  // 小程序走 wx.login；H5/开发期降级 devLogin。
+  // 优先恢复现有身份，并发页面共享一次登录，避免历史归属发生变化
   async function ensureLogin(nickname = '成员'): Promise<User> {
-    if (state.user) return state.user
-    state.loading = true
+    await init()
+    if (state.user && getToken()) return state.user
+    if (loginPromise) return loginPromise
+    loginPromise = (async () => {
+      state.loading = true
+      try {
+        if (getToken()) state.user = await fetchMe()
+        else state.user = (await doLogin(nickname)).user
+        return state.user
+      } finally {
+        state.loading = false
+      }
+    })()
     try {
-      const res = await doLogin(nickname)
-      state.user = res.user
-      return res.user
+      return await loginPromise
     } finally {
-      state.loading = false
+      loginPromise = null
     }
   }
 

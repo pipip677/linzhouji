@@ -75,3 +75,21 @@ message RoomSnapshot {
   int64 record_next_cursor = 5;
   repeated AuditLog audit_logs = 6;      // 最新一页审计
 }
+
+// 上次酒局提醒；没有历史时 session 为 null
+message PreviousSessionResponse { PreviousSession session = 1; }
+message PreviousSession {
+  string room_code = 1;
+  string title = 2;
+  int64 closed_at = 3;
+  int32 bottle_size = 4;
+  string unit_name = 5;
+  repeated PreviousMember members = 6;
+  bool can_restart = 7;
+}
+message PreviousMember {
+  int64 user_id = 1;
+  string nickname = 2;
+  int64 balance = 3;
+  bool is_guest = 4;
+}

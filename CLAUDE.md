@@ -44,6 +44,10 @@
    禁止 force push main，rebase 只用 `--force-with-lease`
 6. 迁移只增不改：追加新 SQL 文件，不改已发布迁移；新变量同步 `.env.example`
 
+## 变更日志（强制）
+
+任何功能、修复、UI、协议、迁移、配置、文档或工作流改动，都必须在同一分支、同一 PR 更新根目录 `CHANGELOG.md`。按日期倒序，写清用户可感知变化、数据/部署影响与验证结果；提交前检查 changelog 已覆盖最终改动范围。不能只在对话或 PR 描述中说明而漏记项目 changelog。
+
 ## 提交规范
 
 Conventional Commits 中文描述：`feat(drink): 主题` / `fix(auth): 主题`。

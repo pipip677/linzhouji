@@ -7,10 +7,12 @@ import type {
   RoomMember,
   RoomSettings,
   RoomShareInfo,
+  RoomSummary,
   RoomSnapshot,
 } from '@/types/api'
 
 export interface CreateRoomPayload {
+  previousRoomCode?: string
   settings?: Partial<RoomSettings>
   location?: Partial<RoomLocation>
 }
@@ -27,6 +29,13 @@ export function joinRoom(code: string): Promise<RoomSnapshot> {
 
 export function addGuest(code: string, nickname: string): Promise<RoomMember> {
   return http.post<RoomMember>(`/rooms/${code}/guests`, { nickname })
+}
+
+export function closeRoom(code: string): Promise<void> {
+  return http.post<void>(`/rooms/${code}/close`)
+}
+export function nextRoom(code: string): Promise<RoomSnapshot> {
+  return http.post<RoomSnapshot>(`/rooms/${code}/next`)
 }
 
 export function leaveRoom(code: string): Promise<void> {
@@ -51,6 +60,19 @@ export function listMyRooms(
 ): Promise<ListMyRoomsResponse> {
   const q = `?status=${encodeURIComponent(status)}&cursor=${cursor}&limit=${limit}`
   return http.get<ListMyRoomsResponse>(`/me/rooms${q}`)
+}
+
+export async function listAllMyRooms(): Promise<RoomSummary[]> {
+  const rooms: RoomSummary[] = []
+  let cursor = 0
+  do {
+    const page = await listMyRooms('', cursor, 100)
+    rooms.push(...page.rooms)
+    if (page.nextCursor && cursor && page.nextCursor >= cursor)
+      throw new Error('房间历史分页异常，请重试')
+    cursor = page.nextCursor
+  } while (cursor)
+  return rooms
 }
 
 export function getShareInfo(code: string): Promise<RoomShareInfo> {

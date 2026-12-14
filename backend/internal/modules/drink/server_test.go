@@ -69,6 +69,7 @@ func newHTTPFixture(t *testing.T) httpFixture {
 	authSrv.RegisterRoutes(mux)
 	guarded := authSrv.Middleware(protected)
 	mux.Handle("/v1/rooms/", guarded)
+	mux.Handle("/v1/me/", guarded)
 
 	return httpFixture{
 		mux: mux, ownerToken: owner.Token, userToken: member.Token,

@@ -7,12 +7,15 @@ import (
 
 // RoomInfo 暴露给业务模块的房间只读信息（防腐层：不泄露 roomRow 存储结构）。
 type RoomInfo struct {
-	ID          int64
-	Code        string
-	OwnerUserID int64
-	Status      string
-	Version     int64
-	Settings    RoomSettings
+	ID             int64
+	Code           string
+	OwnerUserID    int64
+	Status         string
+	Version        int64
+	Settings       RoomSettings
+	Title          string
+	ClosedAt       int64
+	PreviousRoomID int64
 }
 
 func roomRowToInfo(r roomRow) (RoomInfo, error) {
@@ -23,6 +26,7 @@ func roomRowToInfo(r roomRow) (RoomInfo, error) {
 	return RoomInfo{
 		ID: r.id, Code: r.code, OwnerUserID: r.ownerUserID,
 		Status: r.status, Version: r.version, Settings: settings,
+		Title: r.title, ClosedAt: r.closedAt.Int64, PreviousRoomID: r.previousRoomID,
 	}, nil
 }
 
@@ -81,4 +85,17 @@ func (s *Store) RequireRoleTx(ctx context.Context, tx DBTX, roomID, userID int64
 func (s *Store) IsMemberTx(ctx context.Context, tx DBTX, roomID, userID int64) error {
 	_, err := s.GetMemberRoleTx(ctx, tx, roomID, userID)
 	return err
+}
+
+// PreviousRoomInfoTx 读取本人参与过的最近已结束酒局，按结束时间排序
+func (s *Store) PreviousRoomInfoTx(ctx context.Context, tx DBTX, userID, beforeRoomID int64) (RoomInfo, error) {
+	row, err := scanRoom(tx.QueryRowContext(ctx,
+		`SELECT `+roomColumns+` FROM rooms WHERE status = 'closed'
+   AND (? = 0 OR (id < ? AND closed_at <= (SELECT created_at FROM rooms WHERE id = ?)))
+   AND EXISTS (SELECT 1 FROM room_members WHERE room_id = rooms.id AND user_id = ?)
+   ORDER BY closed_at DESC, id DESC LIMIT 1`, beforeRoomID, beforeRoomID, beforeRoomID, userID))
+	if err != nil {
+		return RoomInfo{}, err
+	}
+	return roomRowToInfo(row)
 }

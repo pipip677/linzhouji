@@ -5,6 +5,7 @@ package drink
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/pipip677/linzhouji/internal/platform"
@@ -246,4 +247,75 @@ func (s *Service) withTx(ctx context.Context, fn func(tx DBTX) error) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// PreviousSession 读取本人参与过的上一局，不将历史结余写入新账单
+func (s *Service) PreviousSession(ctx context.Context, code string, userID int64) (PreviousSessionResponse, error) {
+	var currentID int64
+	if code != "" {
+		current, err := s.rooms.GetRoomInfo(ctx, code)
+		if err != nil {
+			return PreviousSessionResponse{}, err
+		}
+		currentID = current.ID
+	}
+	var out PreviousSessionResponse
+	err := s.withTx(ctx, func(tx DBTX) error {
+		var previous platform.RoomInfo
+		if currentID != 0 {
+			current, err := s.rooms.GetRoomInfoTx(ctx, tx, currentID)
+			if err != nil {
+				return err
+			}
+			err = s.rooms.IsMemberTx(ctx, tx, currentID, userID)
+			if err != nil {
+				return err
+			}
+			if current.PreviousRoomID != 0 {
+				previous, err = s.rooms.GetRoomInfoTx(ctx, tx, current.PreviousRoomID)
+				if err != nil {
+					return err
+				}
+				err = s.rooms.IsMemberTx(ctx, tx, previous.ID, userID)
+				if err != nil && !errors.Is(err, platform.ErrNotMember) {
+					return err
+				}
+				if err != nil {
+					previous = platform.RoomInfo{}
+				}
+			}
+		}
+		if previous.ID == 0 {
+			room, err := s.rooms.PreviousRoomInfoTx(ctx, tx, userID, currentID)
+			if errors.Is(err, platform.ErrRoomNotFound) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			previous = room
+		}
+		members, err := s.rooms.ListMembersTx(ctx, tx, previous.ID)
+		if err != nil {
+			return err
+		}
+		aggregates, err := s.store.AggregateTx(ctx, tx, previous.ID)
+		if err != nil {
+			return err
+		}
+		balances := make(map[int64]int64, len(aggregates))
+		for _, aggregate := range aggregates {
+			balances[aggregate.userID] = aggregate.balance
+		}
+		session := &PreviousSession{RoomCode: previous.Code, Title: previous.Title, ClosedAt: previous.ClosedAt, BottleSize: previous.Settings.BottleSize, UnitName: previous.Settings.UnitName, Members: make([]PreviousMember, 0, len(members))}
+		for _, member := range members {
+			session.Members = append(session.Members, PreviousMember{UserID: member.UserID, Nickname: member.Nickname, Balance: balances[member.UserID] + int64(previous.Settings.InitialScore), IsGuest: member.IsGuest})
+			if member.UserID == userID {
+				session.CanRestart = member.Role == platform.RoleOwner || member.Role == platform.RoleAdmin
+			}
+		}
+		out.Session = session
+		return nil
+	})
+	return out, err
 }

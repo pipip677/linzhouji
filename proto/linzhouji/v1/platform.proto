@@ -58,6 +58,8 @@ message RoomSettings {
 
 message CreateRoomRequest {
   RoomSettings settings = 1;
+  RoomLocation location = 2;
+  string previous_room_code = 3; // 可选，关联本人参与过的已结束酒局，新局从零开始
 }
 
 // 酒局地点：小程序 chooseLocation 选点结果，经纬度可选（仅手填地名时为空）。
@@ -76,6 +78,7 @@ message Room {
   int64 version = 5;        // 房间版本号，每次写操作 +1
   int64 created_at = 6;
   RoomLocation location = 7;
+  string previous_room_code = 9; // 上一局房号，仅关联，不复制旧账
   int64 closed_at = 8;      // 关房时间，未关为 0
 }
 
@@ -85,6 +88,8 @@ message UpdateLocationRequest {
 }
 
 message JoinRoomRequest {}
+message CloseRoomRequest {}
+message NextRoomRequest {} // 原房主/管理员发起，沿用设置及手动成员，新房间、新账单
 
 // 小程序码请求：服务端调微信 getwxacodeunlimit 生成，
 // scene 固定携带 room=<6位房号>，page 指向小程序进房页。

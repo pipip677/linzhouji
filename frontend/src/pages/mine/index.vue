@@ -24,15 +24,27 @@
     </UiCard>
     <template v-else>
       <UiCard class="summary">
-        <view class="summary-item">
+        <view
+          class="summary-item"
+          :class="{ selected: statusFilter === 'all' && category === 'all' }"
+          @click="selectSummary('all')"
+        >
           <text>{{ rooms.length }}</text>
           <text>参与房间</text>
         </view>
-        <view class="summary-item">
+        <view
+          class="summary-item"
+          :class="{ selected: statusFilter === 'active' }"
+          @click="selectSummary('active')"
+        >
           <text>{{ activeRoomCount }}</text>
           <text>进行中</text>
         </view>
-        <view class="summary-item">
+        <view
+          class="summary-item"
+          :class="{ selected: category === 'drink' }"
+          @click="selectSummary('drink')"
+        >
           <text>{{ countOf('drink') }}</text>
           <text>喝酒记分</text>
         </view>
@@ -62,6 +74,17 @@
         </view>
       </view>
       <UiCard compact class="filters">
+        <view class="status-options">
+          <view
+            v-for="option in statusOptions"
+            :key="option.value"
+            class="status-option"
+            :class="{ active: statusFilter === option.value }"
+            @click="statusFilter = option.value"
+          >
+            {{ option.label }}
+          </view>
+        </view>
         <UiInput v-model="roomQuery" placeholder="搜索房号或房间名" />
         <view class="date-options">
           <view
@@ -119,12 +142,53 @@
           <view class="entry-foot">
             <text class="room-code">{{ item.code }}</text>
             <text class="entry-action">
-              {{ item.archived ? '查看记录' : '继续这一局' }}
+              {{
+                item.kind === 'drink'
+                  ? item.archived
+                    ? '查看账单'
+                    : '继续这一局'
+                  : item.archived
+                    ? '查看记录'
+                    : '继续这一局'
+              }}
               <text class="arrow">›</text>
             </text>
           </view>
+          <view
+            v-if="
+              item.kind === 'drink' &&
+              (item.myRole === 'owner' || item.myRole === 'admin')
+            "
+            class="room-controls"
+            @click.stop
+          >
+            <UiButton
+              v-if="!item.archived"
+              variant="danger"
+              size="small"
+              @click="endingRoom = item"
+            >
+              结束本次酒局
+            </UiButton>
+            <UiButton
+              v-else
+              variant="secondary"
+              size="small"
+              :loading="restartingCode === item.code"
+              @click="restart(item)"
+            >
+              再开一局
+            </UiButton>
+          </view>
         </UiCard>
       </view>
+      <EndRoomSheet
+        v-if="endingRoom"
+        :room-code="endingRoom.code"
+        :title="endingRoom.title"
+        @close="endingRoom = null"
+        @ended="roomEnded"
+      />
     </template>
   </UiPage>
 </template>
@@ -139,7 +203,12 @@ import UiAvatar from '@/components/ui/ui-avatar.vue'
 import UiEmpty from '@/components/ui/ui-empty.vue'
 
 import { onShow } from '@dcloudio/uni-app'
-import { listMyRooms } from '@/modules/room/api'
+import EndRoomSheet from '@/modules/room/components/end-room-sheet.vue'
+import {
+  matchesRoomStatus,
+  type RoomStatusFilter,
+} from '@/modules/room/history'
+import { nextRoom, listAllMyRooms } from '@/modules/room/api'
 import { listMyMahjongRooms } from '@/modules/mahjong/api'
 import { useAuth } from '@/store/auth'
 import type { RoomSummary } from '@/types/api'
@@ -175,6 +244,36 @@ interface MahjongHistorySource {
 }
 
 const rooms = ref<HistoryRoom[]>([])
+const statusFilter = ref<RoomStatusFilter>('all')
+const endingRoom = ref<HistoryRoom | null>(null)
+const restartingCode = ref('')
+const statusOptions: Array<{ value: RoomStatusFilter; label: string }> = [
+  { value: 'all', label: '全部状态' },
+  { value: 'active', label: '进行中' },
+  { value: 'closed', label: '已结束' },
+]
+function selectSummary(value: 'all' | 'active' | 'drink') {
+  category.value = value === 'drink' ? 'drink' : 'all'
+  statusFilter.value = value === 'active' ? 'active' : 'all'
+  dateFilter.value = 'all'
+  roomQuery.value = ''
+}
+async function roomEnded() {
+  endingRoom.value = null
+  await load()
+}
+async function restart(room: HistoryRoom) {
+  if (restartingCode.value) return
+  restartingCode.value = room.code
+  try {
+    const snapshot = await nextRoom(room.code)
+    uni.navigateTo({ url: `/pages/room/detail?code=${snapshot.room.code}` })
+  } catch (e) {
+    uni.showToast({ icon: 'none', title: (e as Error).message })
+  } finally {
+    restartingCode.value = ''
+  }
+}
 const loading = ref(false)
 const category = ref<Category>('all')
 const dateFilter = ref<DateFilter>('all')
@@ -196,7 +295,9 @@ const dateOptions: Array<{ value: DateFilter; label: string }> = [
 ]
 
 const activeRoomCount = computed(
-  () => rooms.value.filter((room) => !room.archived).length,
+  () =>
+    rooms.value.filter((room) => matchesRoomStatus(room.status, 'active'))
+      .length,
 )
 
 const visibleRooms = computed(() => {
@@ -209,7 +310,12 @@ const visibleRooms = computed(() => {
       !keyword ||
       room.code.toLowerCase().includes(keyword) ||
       room.title.toLowerCase().includes(keyword)
-    return categoryMatched && dateMatched && roomMatched
+    return (
+      categoryMatched &&
+      dateMatched &&
+      roomMatched &&
+      matchesRoomStatus(room.status, statusFilter.value)
+    )
   })
 })
 
@@ -270,14 +376,14 @@ async function load() {
   if (!isLoggedIn.value || loading.value) return
   loading.value = true
   const [drinkResult, mahjongResult] = await Promise.allSettled([
-    listMyRooms('', 0, 100),
+    listAllMyRooms(),
     listMyMahjongRooms(0, 100),
   ])
 
   // 单个模块暂时不可用时仍展示另一类历史
   const nextRooms: HistoryRoom[] = []
   if (drinkResult.status === 'fulfilled') {
-    nextRooms.push(...drinkResult.value.rooms.map(mapDrink))
+    nextRooms.push(...drinkResult.value.map(mapDrink))
   }
   if (mahjongResult.status === 'fulfilled') {
     nextRooms.push(
@@ -367,11 +473,49 @@ async function login() {
   }
 }
 
-onShow(() => {
-  void load()
+onShow(async () => {
+  if (isLoggedIn.value) {
+    try {
+      await ensureLogin()
+      await load()
+    } catch (e) {
+      uni.showToast({ icon: 'none', title: (e as Error).message })
+    }
+  }
 })
 </script>
 <style scoped>
+.summary-item {
+  cursor: pointer;
+  padding: 12rpx 0;
+  border-radius: 20rpx;
+}
+.summary-item.selected {
+  background: var(--ui-primary-soft);
+}
+.status-options {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+}
+.status-option {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 8rpx;
+  font-size: 24rpx;
+  color: var(--ui-secondary);
+  background: var(--ui-inset);
+  border-radius: 16rpx;
+}
+.status-option.active {
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  font-weight: 600;
+}
+.room-controls {
+  margin-top: 22rpx;
+}
+
 .profile {
   display: flex;
   align-items: center;

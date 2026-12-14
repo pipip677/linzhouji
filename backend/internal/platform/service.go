@@ -85,8 +85,10 @@ const maxCodeRetries = 5
 
 // CreateRoomParams 开房入参，避免位置参数膨胀。
 type CreateRoomParams struct {
-	Settings RoomSettings
-	Location Location
+	Settings         RoomSettings
+	Location         Location
+	PreviousRoomCode string
+	ReuseGuests      bool
 }
 
 // CreateRoom 开房：房号冲突自动重试，房间 + owner 成员 + 审计同事务提交。
@@ -98,9 +100,12 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, params CreateRo
 	if params.Location.Name != "" && !params.Location.Valid() {
 		return Snapshot{}, errors.New("地点信息不完整")
 	}
-	settingsJSON, err := json.Marshal(norm)
-	if err != nil {
-		return Snapshot{}, err
+	previousCode := ""
+	if params.PreviousRoomCode != "" {
+		previousCode = NormalizeRoomCode(params.PreviousRoomCode)
+		if previousCode == "" {
+			return Snapshot{}, errors.New("上一局房间号格式非法")
+		}
 	}
 	now := s.now()
 
@@ -111,8 +116,43 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, params CreateRo
 			return Snapshot{}, err
 		}
 		txErr := s.withTx(ctx, func(tx DBTX) error {
+			var previousID int64
+			var guests []RoomMember
+			if previousCode != "" {
+				previous, err := s.store.GetRoomByCodeTx(ctx, tx, previousCode)
+				if err != nil {
+					return err
+				}
+				role, err := s.store.GetMemberRoleTx(ctx, tx, previous.id, ownerID)
+				if err != nil {
+					return err
+				}
+				if previous.status != RoomClosed {
+					return errors.New("请先结束上一局")
+				}
+				previousID = previous.id
+				if params.ReuseGuests {
+					if role != RoleOwner && role != RoleAdmin {
+						return ErrForbidden
+					}
+					err = json.Unmarshal([]byte(previous.settingsJSON), &norm)
+					if err != nil {
+						return err
+					}
+					params.Location = locationFromRow(previous)
+					guests, err = s.store.ListMembersTx(ctx, tx, previous.id)
+					if err != nil {
+						return err
+					}
+				}
+				norm.InitialScore = 0
+			}
+			settingsJSON, err := json.Marshal(norm)
+			if err != nil {
+				return err
+			}
 			id, err := s.store.InsertRoomTx(ctx, tx, roomRow{
-				code: code, title: norm.Title, ownerUserID: ownerID,
+				code: code, title: norm.Title, ownerUserID: ownerID, previousRoomID: previousID,
 				settingsJSON: string(settingsJSON), createdAt: now,
 				locationName: params.Location.Name, locationAddress: params.Location.Address,
 				latitude: params.Location.Latitude, longitude: params.Location.Longitude,
@@ -123,8 +163,22 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, params CreateRo
 			if _, err := s.store.AddMemberTx(ctx, tx, id, ownerID, RoleOwner, now); err != nil {
 				return err
 			}
+			count := 1
+			for _, guest := range guests {
+				if !guest.IsGuest || guest.UserID == ownerID {
+					continue
+				}
+				if count >= s.maxMembers {
+					return ErrRoomFull
+				}
+				err = s.store.AddGuestTx(ctx, tx, id, guest.UserID, now)
+				if err != nil {
+					return err
+				}
+				count++
+			}
 			if err := s.store.InsertAuditTx(ctx, tx, id, ownerID, "room_created",
-				map[string]any{"code": code, "location": params.Location.Name}, now); err != nil {
+				map[string]any{"code": code, "location": params.Location.Name, "previousRoomCode": previousCode}, now); err != nil {
 				return err
 			}
 			r, err := s.store.GetRoomByIDTx(ctx, tx, id)
@@ -144,6 +198,34 @@ func (s *Service) CreateRoom(ctx context.Context, ownerID int64, params CreateRo
 		return s.snapshotOf(ctx, s.store.db, row)
 	}
 	return Snapshot{}, errors.New("房号生成连续冲突，请重试")
+}
+
+// Close 结束本局并归档，成员与账单保留，重复调用不重复写审计
+func (s *Service) Close(ctx context.Context, code string, actorID int64) error {
+	return s.withTx(ctx, func(tx DBTX) error {
+		room, err := s.store.GetRoomByCodeTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		_, err = s.store.RequireRoleTx(ctx, tx, room.id, actorID, RoleOwner, RoleAdmin)
+		if err != nil {
+			return err
+		}
+		if room.status == RoomClosed {
+			return nil
+		}
+		now := s.now()
+		err = s.store.CloseRoomTx(ctx, tx, room.id, now)
+		if err != nil {
+			return err
+		}
+		return s.store.InsertAuditTx(ctx, tx, room.id, actorID, "room_closed", nil, now)
+	})
+}
+
+// NextRoom 沿用旧局手动成员开新局，旧账仅关联，不计入新局
+func (s *Service) NextRoom(ctx context.Context, code string, actorID int64) (Snapshot, error) {
+	return s.CreateRoom(ctx, actorID, CreateRoomParams{PreviousRoomCode: code, ReuseGuests: true})
 }
 
 // UpdateLocation 更新房间地点，仅 owner/admin 可操作。
@@ -364,16 +446,25 @@ func (s *Service) snapshotOf(ctx context.Context, tx DBTX, row roomRow) (Snapsho
 	if err != nil {
 		return Snapshot{}, err
 	}
+	previousCode := ""
+	if row.previousRoomID != 0 {
+		previous, err := s.store.GetRoomByIDTx(ctx, tx, row.previousRoomID)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		previousCode = previous.code
+	}
 	return Snapshot{
 		Room: Room{
-			Code:        row.code,
-			Settings:    settings,
-			OwnerUserID: row.ownerUserID,
-			Status:      row.status,
-			Version:     row.version,
-			CreatedAt:   row.createdAt,
-			Location:    locationFromRow(row),
-			ClosedAt:    row.closedAt.Int64,
+			PreviousRoomCode: previousCode,
+			Code:             row.code,
+			Settings:         settings,
+			OwnerUserID:      row.ownerUserID,
+			Status:           row.status,
+			Version:          row.version,
+			CreatedAt:        row.createdAt,
+			Location:         locationFromRow(row),
+			ClosedAt:         row.closedAt.Int64,
 		},
 		Members: members,
 	}, nil

@@ -46,3 +46,23 @@ type CreateRecordInput struct {
 	Delta        int32
 	Remark       string
 }
+
+// PreviousSession 上次酒局与同桌成员结余，仅用于提醒
+type PreviousSession struct {
+	RoomCode   string           `json:"roomCode"`
+	Title      string           `json:"title"`
+	ClosedAt   int64            `json:"closedAt"`
+	BottleSize int32            `json:"bottleSize"`
+	UnitName   string           `json:"unitName"`
+	CanRestart bool             `json:"canRestart"`
+	Members    []PreviousMember `json:"members"`
+}
+type PreviousMember struct {
+	UserID   int64  `json:"userId"`
+	Nickname string `json:"nickname"`
+	Balance  int64  `json:"balance"`
+	IsGuest  bool   `json:"isGuest"`
+}
+type PreviousSessionResponse struct {
+	Session *PreviousSession `json:"session"`
+}
