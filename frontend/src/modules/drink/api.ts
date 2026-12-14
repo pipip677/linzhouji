@@ -1,6 +1,11 @@
 // drink 模块 HTTP 调用，类型对齐后端 drink 接口。
 import { http } from '@/api/request'
-import type { DrinkRecord, RecordsResponse, ScoreView } from '@/types/api'
+import type {
+  DrinkRecord,
+  RecordsResponse,
+  ScoreView,
+  PreviousSessionResponse,
+} from '@/types/api'
 
 export function getScoreboard(roomCode: string): Promise<ScoreView> {
   return http.get<ScoreView>(`/rooms/${roomCode}/drink/scoreboard`)
@@ -43,4 +48,12 @@ export function createRecord(roomCode: string, payload: CreateRecordPayload) {
 
 export function revokeRecord(roomCode: string, recordId: number) {
   return http.post(`/rooms/${roomCode}/drink/records/${recordId}/revoke`)
+}
+
+export function getPreviousSession(
+  code = '',
+): Promise<PreviousSessionResponse> {
+  return http.get<PreviousSessionResponse>(
+    code ? `/rooms/${code}/drink/previous` : '/me/drink/previous',
+  )
 }

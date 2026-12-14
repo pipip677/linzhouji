@@ -38,6 +38,17 @@
           {{ locationText }}
         </text>
       </UiCard>
+      <view v-if="previousError" class="previous-error">
+        <text>上次账单暂时无法读取</text>
+        <UiButton size="small" variant="ghost" @click="loadPrevious">
+          重新加载
+        </UiButton>
+      </view>
+      <PreviousSessionCard v-if="previousSession" :session="previousSession" />
+      <view v-if="snapshot.room.status === 'closed'" class="archive-note">
+        <text>本局已结束，账单已归档</text>
+        <text>每个人的累积酒账和操作日志都保留在下方。</text>
+      </view>
       <view class="section-head">
         <view>
           <text class="section-title">总账单</text>
@@ -55,6 +66,7 @@
       </view>
       <RunningLedger
         v-if="score"
+        :focus-member="focusMember"
         :members="score.members"
         :records="records"
         :initial-score="snapshot.room.settings.initialScore"
@@ -76,6 +88,25 @@
           <text class="stat-name">{{ card.nickname || '全桌累计' }}</text>
         </UiCard>
       </view>
+      <view class="session-controls">
+        <UiButton v-if="canScore" variant="danger" @click="showEnd = true">
+          结束本次酒局
+        </UiButton>
+        <UiButton
+          v-else-if="snapshot.room.status === 'closed' && canRestart"
+          :loading="restarting"
+          @click="restart"
+        >
+          和上次成员再开一局
+        </UiButton>
+      </view>
+      <EndRoomSheet
+        v-if="showEnd"
+        :room-code="code"
+        :title="displayTitle"
+        @close="showEnd = false"
+        @ended="ended"
+      />
       <text class="save-note">酒账自动保存，退出后也能在「我的」中找到。</text>
       <RecordLogSheet
         v-if="showLogs"
@@ -136,8 +167,14 @@ import {
 } from '@dcloudio/uni-app'
 import MemberSheet from '@/modules/drink/components/member-sheet.vue'
 import ScoreSheet from '@/modules/drink/components/score-sheet.vue'
-import { getRoom } from '@/modules/room/api'
-import { getScoreboard, listAllRecords } from '@/modules/drink/api'
+import EndRoomSheet from '@/modules/room/components/end-room-sheet.vue'
+import PreviousSessionCard from '@/modules/drink/components/previous-session-card.vue'
+import { getRoom, nextRoom } from '@/modules/room/api'
+import {
+  getScoreboard,
+  listAllRecords,
+  getPreviousSession,
+} from '@/modules/drink/api'
 import RunningLedger from '@/modules/drink/components/running-ledger.vue'
 import BottleSheet from '@/modules/drink/components/bottle-sheet.vue'
 import RecordLogSheet from '@/modules/drink/components/record-log-sheet.vue'
@@ -148,9 +185,15 @@ import type {
   RoomMember,
   RoomSnapshot,
   ScoreView,
+  PreviousSession,
 } from '@/types/api'
 
 const code = ref('')
+const focusMember = ref(0)
+const previousSession = ref<PreviousSession | null>(null)
+const previousError = ref('')
+const showEnd = ref(false)
+const restarting = ref(false)
 const snapshot = ref<RoomSnapshot | null>(null)
 const score = ref<ScoreView | null>(null)
 const records = ref<DrinkRecord[]>([])
@@ -178,6 +221,9 @@ const myRole = computed(
 const canAddGuest = computed(
   () => snapshot.value?.room.status === 'active' && myRole.value === 'owner',
 )
+const canRestart = computed(
+  () => myRole.value === 'owner' || myRole.value === 'admin',
+)
 const canScore = computed(
   () =>
     snapshot.value?.room.status === 'active' &&
@@ -186,6 +232,7 @@ const canScore = computed(
 
 onLoad((query) => {
   code.value = String(query?.code ?? '').toUpperCase()
+  focusMember.value = Number(query?.member) || 0
   if (!code.value) {
     loadError.value = '缺少房间号'
     loading.value = false
@@ -201,7 +248,8 @@ onShow(() => {
       !showMembers.value &&
       !selectedMember.value &&
       !bottleMember.value &&
-      !showLogs.value
+      !showLogs.value &&
+      !showEnd.value
     )
       void loadAll(true)
   }, 5000)
@@ -227,10 +275,20 @@ async function refresh() {
   try {
     await ensureLogin()
     await loadAll()
+    await loadPrevious()
   } catch (e) {
     loadError.value = (e as Error).message
   } finally {
     loading.value = false
+  }
+}
+
+async function loadPrevious() {
+  previousError.value = ''
+  try {
+    previousSession.value = (await getPreviousSession(code.value)).session
+  } catch (e) {
+    previousError.value = (e as Error).message
   }
 }
 
@@ -289,6 +347,22 @@ async function scoreSaved() {
   await loadAll()
 }
 
+async function ended() {
+  showEnd.value = false
+  await loadAll()
+}
+async function restart() {
+  if (restarting.value) return
+  restarting.value = true
+  try {
+    const room = await nextRoom(code.value)
+    uni.redirectTo({ url: `/pages/room/detail?code=${room.room.code}` })
+  } catch (e) {
+    uni.showToast({ icon: 'none', title: (e as Error).message })
+  } finally {
+    restarting.value = false
+  }
+}
 function openBottle(member: MemberScore) {
   if (canScore.value) bottleMember.value = member
 }
@@ -298,6 +372,36 @@ async function bottleSaved() {
 }
 </script>
 <style scoped>
+.previous-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 22rpx;
+  color: var(--ui-secondary);
+  font-size: 23rpx;
+}
+.session-controls {
+  margin-top: 32rpx;
+}
+.archive-note {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  padding: 26rpx;
+  margin-top: 26rpx;
+  border-radius: 24rpx;
+  background: var(--ui-inset);
+  color: var(--ui-secondary);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.archive-note text:first-child {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ui-primary);
+}
+
 .overview-title {
   display: flex;
   align-items: center;

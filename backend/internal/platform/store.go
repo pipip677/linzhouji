@@ -55,17 +55,18 @@ type roomRow struct {
 	latitude        float64
 	longitude       float64
 	closedAt        sql.NullInt64
+	previousRoomID  int64
 }
 
 // roomColumns 全列清单，保证 scanRoom 与各查询顺序一致。
 const roomColumns = `id, code, title, owner_user_id, settings_json, status, version, created_at,
-	location_name, location_address, latitude, longitude, closed_at`
+	location_name, location_address, latitude, longitude, closed_at, COALESCE(previous_room_id, 0)`
 
 func scanRoom(scanner rowScanner) (roomRow, error) {
 	var r roomRow
 	err := scanner.Scan(&r.id, &r.code, &r.title, &r.ownerUserID, &r.settingsJSON,
 		&r.status, &r.version, &r.createdAt,
-		&r.locationName, &r.locationAddress, &r.latitude, &r.longitude, &r.closedAt)
+		&r.locationName, &r.locationAddress, &r.latitude, &r.longitude, &r.closedAt, &r.previousRoomID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return roomRow{}, ErrRoomNotFound
 	}
@@ -76,10 +77,10 @@ func scanRoom(scanner rowScanner) (roomRow, error) {
 func (s *Store) InsertRoomTx(ctx context.Context, tx DBTX, r roomRow) (int64, error) {
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO rooms(code, title, owner_user_id, settings_json, status, version, created_at,
-			location_name, location_address, latitude, longitude)
-		 VALUES(?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, ?)`,
+			location_name, location_address, latitude, longitude, previous_room_id)
+		 VALUES(?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, ?, NULLIF(?, 0))`,
 		r.code, r.title, r.ownerUserID, r.settingsJSON, r.createdAt,
-		r.locationName, r.locationAddress, r.latitude, r.longitude)
+		r.locationName, r.locationAddress, r.latitude, r.longitude, r.previousRoomID)
 	if err != nil {
 		// SQLite 唯一约束错误信息含 UNIQUE，保持依赖最小化用字符串判别。
 		if isUniqueViolation(err) {
@@ -100,6 +101,11 @@ func (s *Store) GetActiveRoom(ctx context.Context, code string) (roomRow, error)
 func (s *Store) GetRoomAnyStatus(ctx context.Context, code string) (roomRow, error) {
 	return scanRoom(s.db.QueryRowContext(ctx,
 		`SELECT `+roomColumns+` FROM rooms WHERE code = ?`, code))
+}
+
+// GetRoomByCodeTx 事务内查询房间，包含已结束档案
+func (s *Store) GetRoomByCodeTx(ctx context.Context, tx DBTX, code string) (roomRow, error) {
+	return scanRoom(tx.QueryRowContext(ctx, `SELECT `+roomColumns+` FROM rooms WHERE code = ?`, code))
 }
 
 func (s *Store) GetRoomByID(ctx context.Context, id int64) (roomRow, error) {

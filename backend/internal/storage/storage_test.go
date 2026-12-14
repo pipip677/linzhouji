@@ -48,6 +48,14 @@ func TestMigrate_GuestUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var previousID int64
+	err = db.QueryRowContext(ctx, `SELECT COALESCE(previous_room_id,0) FROM rooms WHERE id=1`).Scan(&previousID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if previousID != 0 {
+		t.Fatal("旧库升级不应自动关联历史酒局")
+	}
 	if name != "房主" || guest {
 		t.Fatalf("旧成员升级错误: name=%s guest=%v", name, guest)
 	}

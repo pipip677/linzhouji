@@ -32,7 +32,8 @@
 | PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` | 计划中 |
 | PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` | 计划中 |
 | DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） | 计划中 |
-| POST | `/rooms/{code}/close` | owner | 关房归档（当前可由 owner leave 触发） | 计划中 |
+| POST | `/rooms/{code}/close` | owner/admin | 结束本局，保留成员与账单，返回 204；重复调用幂等 | ✅ |
+| POST | `/rooms/{code}/next` | 原房主/管理员 | 已结束酒局再开一局，返回 201 `RoomSnapshot`；新房号、初始分 0，沿用手动成员身份，真实好友重新邀请 | ✅ |
 | GET | `/rooms/{code}/audit-logs?cursor=&limit=` | 成员 | 审计日志游标分页 | 计划中 |
 
 已实现接口的行为约定：
@@ -56,6 +57,16 @@
 | GET | `/rooms/{code}/drink/records?cursor=&limit=` | 成员 | 流水分页（最新在前，含已撤销标记） | ✅ |
 | POST | `/rooms/{code}/drink/records` | owner/admin | 记分，body=`CreateDrinkRecordRequest` | ✅ |
 | POST | `/rooms/{code}/drink/records/{id}/revoke` | owner/admin | 撤销（软删+审计），成功 204 | ✅ |
+
+### 上次酒局与欠酒提醒
+
+- `GET /me/drink/previous`：当前用户最近一次已结束酒局，返回 `PreviousSessionResponse`；没有历史时 `{"session":null}`
+- `GET /rooms/{code}/drink/previous`：当前房间成员查看上一局；优先使用关联的上一局，否则查本人在该房间创建前参与的最近已结束酒局。仅返回本人参与过的历史，不向外人泄露旧账
+- 响应示例：`{"session":{"roomCode":"ABC234","title":"上次酒局","closedAt":1797200000,"bottleSize":20,"unitName":"个","canRestart":true,"members":[{"userId":123,"nickname":"老张","balance":-5,"isGuest":true}]}}`
+- `balance < 0` 表示上次欠酒，`balance >= 0` 展示结余；提醒不计入新局，不修改历史
+- `POST /rooms` 可传 `{"previousRoomCode":"ABC234"}` 关联本人已结束酒局，无权查看或来源未结束则拒绝；不沿用成员、初始分为 0
+- 原房主/管理员可 `POST /rooms/ABC234/next`，请求体为空，返回新房间且 `room.previousRoomCode="ABC234"`
+- 来源追溯使用服务端房间 ID 与成员 ID，不按昵称猜测同一个人；历史成员及流水永久保留，已结束酒局不能继续记分
 
 ## 4. 麻将记账模块（mahjong）
 

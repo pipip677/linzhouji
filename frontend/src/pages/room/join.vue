@@ -17,12 +17,35 @@
       <UiButton
         variant="light"
         :loading="creating"
-        :disabled="joining"
+        :disabled="joining || restarting"
         @click="onCreateRoom"
       >
         {{ creating ? '正在开局…' : '创建酒局' }}
       </UiButton>
     </UiCard>
+    <PreviousSessionCard
+      v-if="previousSession"
+      :session="previousSession"
+      title="还记得上次和谁一起玩？"
+    >
+      <view v-if="previousSession.canRestart" class="previous-action">
+        <UiButton
+          variant="secondary"
+          :loading="restarting"
+          :disabled="creating || joining"
+          @click="restartPrevious"
+        >
+          沿用上次手动成员，再开一局
+        </UiButton>
+        <text class="previous-tip">上次扫码加入的好友，需要重新邀请入局。</text>
+      </view>
+    </PreviousSessionCard>
+    <view v-if="previousError" class="previous-error">
+      <text>上次酒账暂时没加载成功</text>
+      <UiButton size="small" variant="ghost" @click="loadPrevious">
+        重新加载
+      </UiButton>
+    </view>
     <view class="divider">
       <view />
       <text>朋友已经开好局？</text>
@@ -65,14 +88,20 @@ import UiButton from '@/components/ui/ui-button.vue'
 import UiInput from '@/components/ui/ui-input.vue'
 import UiBadge from '@/components/ui/ui-badge.vue'
 
-import { onLoad } from '@dcloudio/uni-app'
-import { createRoom, joinRoom } from '@/modules/room/api'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { createRoom, joinRoom, nextRoom } from '@/modules/room/api'
 import { useAuth } from '@/store/auth'
+import PreviousSessionCard from '@/modules/drink/components/previous-session-card.vue'
+import { getPreviousSession } from '@/modules/drink/api'
+import type { PreviousSession } from '@/types/api'
 import { parseScanScene } from '@/modules/room/scene'
 
 const code = ref('')
 const joining = ref(false)
 const creating = ref(false)
+const previousSession = ref<PreviousSession | null>(null)
+const previousError = ref('')
+const restarting = ref(false)
 const { ensureLogin } = useAuth()
 
 const codeValid = computed(() => code.value.length === 6)
@@ -97,7 +126,7 @@ onLoad((query?: Record<string, string>) => {
 
 async function joinByCode() {
   if (!codeValid.value) return
-  if (joining.value) return
+  if (joining.value || creating.value || restarting.value) return
   joining.value = true
   try {
     await ensureLogin()
@@ -125,12 +154,46 @@ async function scanCode() {
   }
 }
 
+async function loadPrevious() {
+  previousError.value = ''
+  try {
+    await ensureLogin()
+    previousSession.value = (await getPreviousSession()).session
+  } catch (e) {
+    previousError.value = (e as Error).message
+  }
+}
+onShow(() => {
+  void loadPrevious()
+})
+async function restartPrevious() {
+  if (
+    restarting.value ||
+    creating.value ||
+    joining.value ||
+    !previousSession.value
+  )
+    return
+  restarting.value = true
+  try {
+    const snapshot = await nextRoom(previousSession.value.roomCode)
+    gotoDetail(snapshot.room.code)
+  } catch (e) {
+    uni.showToast({ icon: 'none', title: (e as Error).message })
+  } finally {
+    restarting.value = false
+  }
+}
 async function onCreateRoom() {
-  if (creating.value) return
+  if (creating.value || restarting.value || joining.value) return
   creating.value = true
   try {
     await ensureLogin()
-    const snap = await createRoom()
+    const snap = await createRoom(
+      previousSession.value
+        ? { previousRoomCode: previousSession.value.roomCode }
+        : {},
+    )
     gotoDetail(snap.room.code)
   } catch (e) {
     uni.showToast({ icon: 'none', title: (e as Error).message })
@@ -144,6 +207,26 @@ function gotoDetail(roomCode: string) {
 }
 </script>
 <style scoped>
+.previous-action {
+  margin-top: 24rpx;
+}
+.previous-tip {
+  display: block;
+  margin-top: 14rpx;
+  color: var(--ui-secondary);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+.previous-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 22rpx;
+  color: var(--ui-secondary);
+  font-size: 23rpx;
+}
+
 .page-intro {
   margin: 8rpx 0 36rpx;
 }

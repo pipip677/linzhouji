@@ -24,6 +24,8 @@ func NewServer(svc *Service) *Server {
 // RegisterRoutes 挂到 /v1/rooms/{code}/drink/ 子树，由统一入口在鉴权后装配。
 func (s *Server) RegisterRoutes(mux modules.Router) {
 	mux.Handle("GET /v1/rooms/{code}/drink/scoreboard", s.handleScoreboard())
+	mux.Handle("GET /v1/me/drink/previous", s.handlePreviousSession())
+	mux.Handle("GET /v1/rooms/{code}/drink/previous", s.handlePreviousSession())
 	mux.Handle("GET /v1/rooms/{code}/drink/records", s.handleListRecords())
 	mux.Handle("POST /v1/rooms/{code}/drink/records", s.handleCreateRecord())
 	mux.Handle("POST /v1/rooms/{code}/drink/records/{id}/revoke", s.handleRevoke())
@@ -39,6 +41,26 @@ type createRecordRequest struct {
 type recordsResponse struct {
 	Records    []Record `json:"records"`
 	NextCursor int64    `json:"nextCursor"`
+}
+
+func (s *Server) handlePreviousSession() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		code := ""
+		if req.PathValue("code") != "" {
+			code = platform.NormalizeRoomCode(req.PathValue("code"))
+			if code == "" {
+				apperr.Write(w, apperr.ErrBadRequest)
+				return
+			}
+		}
+		user := auth.MustCurrentUser(req.Context())
+		result, err := s.svc.PreviousSession(req.Context(), code, user.ID)
+		if err != nil {
+			writeDrinkError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
 }
 
 func (s *Server) handleCreateRecord() http.Handler {

@@ -39,6 +39,7 @@ export interface RoomLocation {
 }
 
 export interface Room {
+  previousRoomCode: string
   code: string
   settings: RoomSettings
   ownerUserId: number
@@ -145,4 +146,23 @@ export interface ApiErrorBody {
     code: string
     message: string
   }
+}
+
+export interface PreviousMember {
+  userId: number
+  nickname: string
+  balance: number
+  isGuest: boolean
+}
+export interface PreviousSession {
+  roomCode: string
+  title: string
+  closedAt: number
+  bottleSize: number
+  unitName: string
+  canRestart: boolean
+  members: PreviousMember[]
+}
+export interface PreviousSessionResponse {
+  session: PreviousSession | null
 }

@@ -22,6 +22,8 @@ func NewServer(svc *Service) *Server {
 // RegisterRoutes 由统一入口 main.go 调用，挂在鉴权中间件之后。
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/rooms", s.handleCreate())
+	mux.Handle("POST /v1/rooms/{code}/close", s.handleClose())
+	mux.Handle("POST /v1/rooms/{code}/next", s.handleNextRoom())
 	mux.Handle("GET /v1/me/rooms", s.handleMyRooms())
 	mux.Handle("GET /v1/rooms/{code}", s.handleSnapshot())
 	mux.Handle("POST /v1/rooms/{code}/join", s.handleJoin())
@@ -33,8 +35,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 }
 
 type createRoomRequest struct {
-	Settings RoomSettings `json:"settings"`
-	Location Location     `json:"location"`
+	Settings         RoomSettings `json:"settings"`
+	Location         Location     `json:"location"`
+	PreviousRoomCode string       `json:"previousRoomCode"`
 }
 
 type addGuestRequest struct {
@@ -62,14 +65,49 @@ func (s *Server) handleCreate() http.Handler {
 			}
 		}
 		snap, err := s.svc.CreateRoom(req.Context(), user.ID, CreateRoomParams{
-			Settings: in.Settings,
-			Location: in.Location,
+			PreviousRoomCode: in.PreviousRoomCode,
+			Settings:         in.Settings,
+			Location:         in.Location,
 		})
 		if err != nil {
 			writeServiceError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, snap)
+	})
+}
+
+func (s *Server) handleClose() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, apperr.ErrBadRequest)
+			return
+		}
+		user := auth.MustCurrentUser(req.Context())
+		err := s.svc.Close(req.Context(), code, user.ID)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+func (s *Server) handleNextRoom() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, apperr.ErrBadRequest)
+			return
+		}
+		user := auth.MustCurrentUser(req.Context())
+		snapshot, err := s.svc.NextRoom(req.Context(), code, user.ID)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, snapshot)
 	})
 }
 

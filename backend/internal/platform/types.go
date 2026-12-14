@@ -61,14 +61,15 @@ func (l Location) Valid() bool {
 
 // Room 对应 proto Room。
 type Room struct {
-	Code        string       `json:"code"`
-	Settings    RoomSettings `json:"settings"`
-	OwnerUserID int64        `json:"ownerUserId"`
-	Status      string       `json:"status"`
-	Version     int64        `json:"version"`
-	CreatedAt   int64        `json:"createdAt"`
-	Location    Location     `json:"location"`
-	ClosedAt    int64        `json:"closedAt"`
+	PreviousRoomCode string       `json:"previousRoomCode"`
+	Code             string       `json:"code"`
+	Settings         RoomSettings `json:"settings"`
+	OwnerUserID      int64        `json:"ownerUserId"`
+	Status           string       `json:"status"`
+	Version          int64        `json:"version"`
+	CreatedAt        int64        `json:"createdAt"`
+	Location         Location     `json:"location"`
+	ClosedAt         int64        `json:"closedAt"`
 }
 
 // RoomSummary 历史酒局列表项。
