@@ -35,8 +35,21 @@ func (s *Service) withNow(now func() int64) *Service {
 
 // CreateRecord 记分：owner/admin 给任意成员加/减个，事务内完成全部校验与落库。
 func (s *Service) CreateRecord(ctx context.Context, code string, operatorID int64, in CreateRecordInput) (Record, error) {
-	if err := ValidateDelta(in.Delta); err != nil {
-		return Record{}, err
+	if in.Kind == "" {
+		in.Kind = RecordScore
+	}
+	switch in.Kind {
+	case RecordScore:
+		err := ValidateDelta(in.Delta)
+		if err != nil {
+			return Record{}, err
+		}
+	case RecordBottle:
+		if in.Delta != 0 {
+			return Record{}, ErrInvalidKind
+		}
+	default:
+		return Record{}, ErrInvalidKind
 	}
 
 	var out Record
@@ -54,12 +67,16 @@ func (s *Service) CreateRecord(ctx context.Context, code string, operatorID int6
 			return platform.ErrNotMember
 		}
 
+		if in.Kind == RecordBottle {
+			in.Delta = -room.Settings.BottleSize
+		}
+
 		// 欠账校验：聚合目标当前余额后判断。
 		aggs, err := s.store.AggregateTx(ctx, tx, room.ID)
 		if err != nil {
 			return err
 		}
-		var balance int64
+		balance := int64(room.Settings.InitialScore)
 		for _, a := range aggs {
 			if a.userID == in.TargetUserID {
 				balance = a.balance + int64(room.Settings.InitialScore)
@@ -78,7 +95,7 @@ func (s *Service) CreateRecord(ctx context.Context, code string, operatorID int6
 			return err
 		}
 		if err := s.rooms.InsertAuditTx(ctx, tx, room.ID, operatorID, "drink_record_added",
-			map[string]any{"recordId": id, "target": in.TargetUserID, "delta": in.Delta}, s.now()); err != nil {
+			map[string]any{"recordId": id, "target": in.TargetUserID, "delta": in.Delta, "kind": in.Kind}, s.now()); err != nil {
 			return err
 		}
 		row, err := s.store.GetRecordTx(ctx, tx, room.ID, id)
@@ -215,6 +232,7 @@ func recordToView(row recordRow, code string, nameByID map[int64]platform.RoomMe
 		Remark:         row.remark,
 		Revoked:        row.revoked,
 		CreatedAt:      row.createdAt,
+		Kind:           row.kind,
 	}
 }
 

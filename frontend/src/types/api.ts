@@ -121,6 +121,7 @@ export interface ScoreView {
 }
 
 export interface DrinkRecord {
+  kind: 'score' | 'bottle'
   id: number
   roomCode: string
   targetUserId: number

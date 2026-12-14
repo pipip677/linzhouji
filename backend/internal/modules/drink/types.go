@@ -12,6 +12,7 @@ type Record struct {
 	Remark         string `json:"remark"`
 	Revoked        bool   `json:"revoked"`
 	CreatedAt      int64  `json:"createdAt"`
+	Kind           string `json:"kind"`
 }
 
 // MemberScore 成员记分汇总行，对应 proto MemberScore。
@@ -32,8 +33,15 @@ type ScoreView struct {
 	RankCards []RankCard    `json:"rankCards"`
 }
 
-// CreateRecordInput service 层记分入参。
+// 流水类型区分普通记分与划瓶扣减
+const (
+	RecordScore  = "score"
+	RecordBottle = "bottle"
+)
+
+// CreateRecordInput service 层记分入参
 type CreateRecordInput struct {
+	Kind         string
 	TargetUserID int64
 	Delta        int32
 	Remark       string

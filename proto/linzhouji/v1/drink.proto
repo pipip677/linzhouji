@@ -24,6 +24,7 @@ message DrinkRecord {
   string remark = 8;
   bool revoked = 9;
   int64 created_at = 10;
+  string kind = 11;           // score | bottle，划瓶与普通冲减分开记录
 }
 
 message CreateDrinkRecordRequest {
@@ -31,6 +32,7 @@ message CreateDrinkRecordRequest {
   int64 target_user_id = 2;
   int32 delta = 3;             // 非零；范围与欠账规则由 service 校验
   string remark = 4;
+  string kind = 5;            // 空或 score=普通记分；bottle=按房间换算率划掉一瓶，delta 须为 0
 }
 
 message RevokeDrinkRecordRequest {
