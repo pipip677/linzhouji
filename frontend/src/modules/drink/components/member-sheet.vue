@@ -152,7 +152,7 @@ function copyLink() {
   font-size: 38rpx;
 }
 .invite-icon {
-  background: var(--ui-bg);
+  background: var(--ui-inset);
 }
 .choice-copy {
   flex: 1;

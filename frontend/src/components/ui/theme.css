@@ -1,6 +1,7 @@
 /* 仅新界面显式使用 ui-theme，保留麻将现有主题 */
 .ui-theme {
-  --ui-bg: #f4f7f5;
+  --ui-bg: #ffffff;
+  --ui-inset: #f5f7f5;
   --ui-surface: #ffffff;
   --ui-primary: #1c5945;
   --ui-primary-dark: #143e31;
@@ -13,6 +14,7 @@
   --ui-warm-soft: #fcf3e7;
   --ui-danger: #c45555;
   --ui-danger-soft: #fbefed;
+  --ui-card-radius: 36rpx;
   color: var(--ui-text);
   font-family:
     -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',

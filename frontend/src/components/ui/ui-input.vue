@@ -50,7 +50,7 @@ function onInput(event: Event & { detail?: { value: string } }) {
   padding: 0 24rpx;
   color: var(--ui-text);
   font-size: 29rpx;
-  background: var(--ui-bg);
+  background: var(--ui-inset);
   border: 1px solid var(--ui-border);
   border-radius: 22rpx;
 }

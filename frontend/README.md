@@ -74,11 +74,13 @@ pinia 引入评估（当前 composable 够用）。
 ## 5. 公共 UI 组件
 
 `src/components/ui/` 提供跨模块界面组件，显式引入即可复用，不依赖喝酒业务。
-`theme.css` 仅作用于 `.ui-theme` 容器，不覆盖 `App.vue` 或旧麻将主题。
+`theme.css` 仅作用于 `.ui-theme` 容器，页面底色为白色，输入区使用独立 inset 色值，卡片圆角通过公共 token 控制；不覆盖 `App.vue` 或旧麻将主题。
+首页喝酒与麻将入口统一使用 `ui-feature-card.vue`；房间历史只从底部「我的」进入。
 
 | 组件 | 用途 | 主要参数 |
 | --- | --- | --- |
 | `ui-page.vue` | 页面容器、移动端留白与可选底部导航 | `activeTab`（home/mine，可省略） |
+| `ui-feature-card.vue` | 玩法入口大卡片，插画使用 art 插槽 | `title`、`eyebrow`、`description`、`actionText`、`tone`（forest/sage）、`disabled` |
 | `ui-card.vue` | 卡片 | `tone`（default/primary/soft/warm）、`compact` |
 | `ui-button.vue` | 操作按钮，支持微信分享 | `variant`、`size`、`loading`、`disabled`、`openType` |
 | `ui-input.vue` | 输入框与标签 | `v-model`、`label`、`maxlength`、`monospace` |

@@ -56,9 +56,9 @@ function navigate(tab: 'home' | 'mine') {
   padding: 12rpx;
   transform: translateX(-50%);
   border: 1px solid var(--ui-border);
-  border-radius: 32rpx;
+  border-radius: 34rpx;
   background: var(--ui-surface);
-  box-shadow: 0 12rpx 48rpx rgba(25, 58, 42, 0.1);
+  box-shadow: 0 8rpx 36rpx rgba(25, 58, 42, 0.07);
 }
 .tab {
   display: flex;

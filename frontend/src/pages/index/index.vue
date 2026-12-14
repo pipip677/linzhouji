@@ -1,15 +1,8 @@
 <template>
   <UiPage active-tab="home">
-    <view class="brand-row">
-      <view class="brand">
-        <view class="brand-mark">集</view>
-        <text>麟州集</text>
-      </view>
-      <UiAvatar
-        :name="authState.user?.nickname || '我'"
-        size="small"
-        @click="goMine"
-      />
+    <view class="brand">
+      <view class="brand-mark">集</view>
+      <text>麟州集</text>
     </view>
     <view class="intro">
       <text class="eyebrow">神木人的聚会工具箱</text>
@@ -21,89 +14,87 @@
       <UiButton @click="loadModules">重新加载</UiButton>
     </UiEmpty>
     <template v-else>
-      <UiCard
-        v-if="drinkModule"
-        tone="primary"
-        class="drink-hero"
-        @click="openModule(drinkModule)"
-      >
-        <view class="hero-top">
-          <view class="hero-tag">
-            <view class="live-dot" />
-            <text>好友相聚，轻松开局</text>
-          </view>
-          <text class="hero-arrow">↗</text>
-        </view>
-        <view class="hero-main">
-          <view>
-            <text class="hero-title">喝酒记分</text>
-            <text class="hero-description">每个人的酒账， 一眼就明白。</text>
-          </view>
-          <view class="glass-art">
-            <view class="glass">
-              <view class="glass-liquid" />
-              <view class="glass-line" />
-            </view>
-            <view class="glass-stem" />
-            <view class="glass-foot" />
-            <view class="glass-spark">＋</view>
-          </view>
-        </view>
-        <view class="hero-action">
-          <text>{{ drinkModule.enabled ? '开一场酒局' : '即将开放' }}</text>
-          <text>→</text>
-        </view>
-        <text class="hero-note">手动添加成员，或分享给好友加入</text>
-      </UiCard>
-      <view class="section-head">
-        <text class="section-title">更多聚会方式</text>
-        <text class="section-sub">选个喜欢的，开一桌</text>
-      </view>
-      <view class="tool-grid">
-        <UiCard
-          v-for="m in otherModules"
-          :key="m.id"
-          class="tool-card"
-          @click="openModule(m)"
+      <view class="feature-list">
+        <UiFeatureCard
+          v-if="drinkModule"
+          title="喝酒记分"
+          eyebrow="好友相聚，轻松开局"
+          description="每个人的酒账，一眼就明白。"
+          action-text="开一场酒局"
+          note="手动添加成员，或分享给好友加入"
+          :disabled="!drinkModule.enabled"
+          @click="openModule(drinkModule)"
         >
-          <view class="tool-icon" :class="{ mahjong: m.id === 'mahjong' }">
-            <text>{{ m.id === 'mahjong' ? '中' : '集' }}</text>
-          </view>
-          <text class="tool-title">{{ m.name }}</text>
-          <text class="tool-description">
-            {{
-              m.enabled
-                ? m.id === 'mahjong'
-                  ? '输赢有数，专心打牌'
-                  : '和好友一起玩'
-                : '敬请期待'
-            }}
-          </text>
-          <text class="tool-link">
-            {{ m.enabled ? '去开局 ↗' : '即将开放' }}
-          </text>
-        </UiCard>
-        <UiCard class="tool-card" @click="goMine">
-          <view class="tool-icon history-icon">
-            <view />
-            <view />
-            <view />
-          </view>
-          <text class="tool-title">我的房间</text>
-          <text class="tool-description">进行中的局，过去的记录</text>
-          <text class="tool-link">去看看 ↗</text>
-        </UiCard>
+          <template #art>
+            <view class="glass-art">
+              <view class="glass">
+                <view class="glass-liquid" />
+                <view class="glass-line" />
+              </view>
+              <view class="glass-stem" />
+              <view class="glass-foot" />
+              <view class="glass-spark">＋</view>
+            </view>
+          </template>
+        </UiFeatureCard>
+        <UiFeatureCard
+          v-if="mahjongModule"
+          title="麻将记账"
+          eyebrow="好友围坐，好牌开场"
+          description="输赢记得清，打牌更尽兴。"
+          action-text="开一桌麻将"
+          note="邀请好友入桌，每一笔输赢都有记录"
+          tone="sage"
+          :disabled="!mahjongModule.enabled"
+          @click="openModule(mahjongModule)"
+        >
+          <template #art>
+            <view class="mahjong-art">
+              <view class="tile-back" />
+              <view class="tile-front">
+                <view class="tile-line" />
+                <text>發</text>
+                <view class="tile-dots">
+                  <view />
+                  <view />
+                  <view />
+                </view>
+              </view>
+              <view class="tile-spark">＋</view>
+            </view>
+          </template>
+        </UiFeatureCard>
       </view>
+      <template v-if="otherModules.length">
+        <view class="section-head"><text>更多聚会方式</text></view>
+        <view class="tool-grid">
+          <UiCard
+            v-for="m in otherModules"
+            :key="m.id"
+            class="tool-card"
+            @click="openModule(m)"
+          >
+            <text class="tool-title">{{ m.name }}</text>
+            <text class="tool-description">
+              {{ m.enabled ? '和好友一起玩' : '敬请期待' }}
+            </text>
+            <text class="tool-link">
+              {{ m.enabled ? '去开局 ↗' : '即将开放' }}
+            </text>
+          </UiCard>
+        </view>
+      </template>
     </template>
   </UiPage>
 </template>
+
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import UiPage from '@/components/ui/ui-page.vue'
 import UiCard from '@/components/ui/ui-card.vue'
 import UiButton from '@/components/ui/ui-button.vue'
-import UiAvatar from '@/components/ui/ui-avatar.vue'
+import UiFeatureCard from '@/components/ui/ui-feature-card.vue'
 import UiEmpty from '@/components/ui/ui-empty.vue'
 import { http } from '@/api/request'
 import { useAuth } from '@/store/auth'
@@ -112,10 +103,13 @@ import type { ModuleInfo } from '@/types/api'
 const modules = ref<ModuleInfo[]>([])
 const loading = ref(true)
 const loadError = ref('')
-const { ensureLogin, state: authState } = useAuth()
+const { ensureLogin } = useAuth()
 const drinkModule = computed(() => modules.value.find((m) => m.id === 'drink'))
+const mahjongModule = computed(() =>
+  modules.value.find((m) => m.id === 'mahjong'),
+)
 const otherModules = computed(() =>
-  modules.value.filter((m) => m.id !== 'drink'),
+  modules.value.filter((m) => m.id !== 'drink' && m.id !== 'mahjong'),
 )
 const MODULE_ENTRY: Record<string, string> = {
   drink: '/pages/room/join',
@@ -149,25 +143,15 @@ async function openModule(m: ModuleInfo) {
     uni.showToast({ icon: 'none', title: (e as Error).message })
   }
 }
-function goMine() {
-  uni.navigateTo({ url: '/pages/mine/index' })
-}
 onShow(() => {
   void loadModules()
 })
 </script>
+
 <style scoped>
-.brand-row,
-.brand,
-.hero-top,
-.hero-action,
-.section-head {
+.brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-.brand {
-  justify-content: flex-start;
   gap: 16rpx;
   font-size: 32rpx;
   font-weight: 650;
@@ -177,15 +161,15 @@ onShow(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64rpx;
-  height: 64rpx;
+  width: 62rpx;
+  height: 62rpx;
   color: #fff;
-  font-size: 35rpx;
+  font-size: 34rpx;
   background: var(--ui-primary);
   border-radius: 22rpx;
 }
 .intro {
-  margin: 56rpx 0 36rpx;
+  margin: 42rpx 0 34rpx;
 }
 .eyebrow {
   display: block;
@@ -207,86 +191,34 @@ onShow(() => {
   font-size: 26rpx;
   line-height: 1.7;
 }
-.drink-hero {
-  position: relative;
-  overflow: hidden;
-  padding: 36rpx;
-}
-.hero-tag {
+.feature-list {
   display: flex;
-  align-items: center;
-  gap: 12rpx;
-  font-size: 23rpx;
-  color: #c0d9cc;
-}
-.live-dot {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 50%;
-  background: #b4d7a3;
-}
-.hero-arrow {
-  font-size: 38rpx;
-  color: #b5d0c0;
-}
-.hero-main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20rpx;
-  padding: 36rpx 0;
-}
-.hero-title {
-  display: block;
-  font-size: 52rpx;
-  font-weight: 650;
-}
-.hero-description {
-  display: block;
-  margin-top: 16rpx;
-  font-size: 28rpx;
-  line-height: 1.7;
-  color: #c0d9cc;
-  white-space: pre-line;
-}
-.hero-action {
-  padding: 24rpx 28rpx;
-  color: var(--ui-primary-dark);
-  background: #e4f0d8;
-  border-radius: 22rpx;
-  font-size: 29rpx;
-  font-weight: 600;
-}
-.hero-note {
-  display: block;
-  margin-top: 20rpx;
-  color: #b5d0c0;
-  font-size: 23rpx;
-  text-align: center;
+  flex-direction: column;
+  gap: 28rpx;
 }
 .glass-art {
   position: relative;
-  flex: 0 0 160rpx;
+  width: 146rpx;
   padding: 0 10rpx;
   transform: rotate(12deg);
 }
 .glass {
   position: relative;
-  width: 120rpx;
-  height: 126rpx;
+  width: 112rpx;
+  height: 120rpx;
   margin: 0 auto;
   overflow: hidden;
   border: 4rpx solid #bfd5c5;
   border-top: 6rpx solid #e4f0d8;
-  border-radius: 8rpx 8rpx 48rpx 48rpx;
+  border-radius: 8rpx 8rpx 46rpx 46rpx;
 }
 .glass-liquid {
   position: absolute;
   left: 6rpx;
   right: 6rpx;
   bottom: 6rpx;
-  height: 72rpx;
-  border-radius: 0 0 38rpx 38rpx;
+  height: 68rpx;
+  border-radius: 0 0 36rpx 36rpx;
   background: #c5dfa9;
 }
 .glass-line {
@@ -294,18 +226,18 @@ onShow(() => {
   left: 20rpx;
   top: 18rpx;
   width: 7rpx;
-  height: 62rpx;
+  height: 58rpx;
   border-radius: 7rpx;
   background: rgba(255, 255, 255, 0.5);
 }
 .glass-stem {
   width: 4rpx;
-  height: 36rpx;
+  height: 32rpx;
   margin: 0 auto;
   background: #bfd5c5;
 }
 .glass-foot {
-  width: 64rpx;
+  width: 62rpx;
   height: 4rpx;
   margin: 0 auto;
   border-radius: 4rpx;
@@ -314,22 +246,82 @@ onShow(() => {
 .glass-spark {
   position: absolute;
   top: -16rpx;
-  right: -10rpx;
+  right: -8rpx;
   color: #c5dfa9;
-  font-size: 44rpx;
+  font-size: 40rpx;
+}
+.mahjong-art {
+  position: relative;
+  width: 146rpx;
+  height: 176rpx;
+}
+.tile-back,
+.tile-front {
+  position: absolute;
+  width: 106rpx;
+  height: 142rpx;
+  border-radius: 18rpx;
+}
+.tile-back {
+  top: 12rpx;
+  left: 6rpx;
+  transform: rotate(-15deg);
+  background: #38664e;
+  border: 3rpx solid #71947a;
+  box-shadow: 0 7rpx 0 #244c38;
+}
+.tile-front {
+  top: 22rpx;
+  left: 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(10deg);
+  background: #fffefa;
+  border: 2rpx solid #d7e2ce;
+  box-shadow:
+    0 7rpx 0 #d6e1cc,
+    0 16rpx 24rpx rgba(40, 72, 45, 0.12);
+}
+.tile-front text {
+  color: #376d4a;
+  font-family: 'Songti SC', 'STSong', serif;
+  font-size: 62rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tile-line {
+  position: absolute;
+  top: 10rpx;
+  left: 10rpx;
+  right: 10rpx;
+  height: 3rpx;
+  border-radius: 3rpx;
+  background: #eef1e8;
+}
+.tile-dots {
+  display: flex;
+  gap: 7rpx;
+  margin-top: 12rpx;
+}
+.tile-dots view {
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background: #9db58c;
+}
+.tile-spark {
+  position: absolute;
+  top: -10rpx;
+  right: -6rpx;
+  color: #8ba778;
+  font-size: 36rpx;
 }
 .section-head {
-  margin: 44rpx 0 24rpx;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
-.section-title {
+  margin: 40rpx 0 22rpx;
   font-size: 32rpx;
   font-weight: 650;
-}
-.section-sub {
-  color: var(--ui-secondary);
-  font-size: 23rpx;
 }
 .tool-grid {
   display: flex;
@@ -340,37 +332,6 @@ onShow(() => {
   flex: 0 0 calc(50% - 10rpx);
   min-width: 0;
   padding: 28rpx 24rpx;
-}
-.tool-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 76rpx;
-  height: 76rpx;
-  margin-bottom: 28rpx;
-  border-radius: 24rpx;
-  background: var(--ui-primary-soft);
-  color: var(--ui-primary);
-  font-size: 38rpx;
-  font-weight: 650;
-}
-.mahjong {
-  color: #ad6a35;
-  background: var(--ui-warm-soft);
-}
-.history-icon {
-  flex-direction: column;
-  gap: 8rpx;
-}
-.history-icon view {
-  width: 30rpx;
-  height: 4rpx;
-  border-radius: 4rpx;
-  background: var(--ui-primary);
-}
-.history-icon view:last-child {
-  width: 20rpx;
-  margin-right: 10rpx;
 }
 .tool-title {
   display: block;
@@ -390,20 +351,5 @@ onShow(() => {
   color: var(--ui-primary);
   font-size: 24rpx;
   font-weight: 600;
-}
-.gentle-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12rpx;
-  margin-top: 40rpx;
-  color: var(--ui-muted);
-  font-size: 22rpx;
-}
-.note-dot {
-  width: 6rpx;
-  height: 6rpx;
-  border-radius: 50%;
-  background: currentColor;
 }
 </style>
