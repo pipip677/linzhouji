@@ -29,7 +29,9 @@ function navigate(tab: 'home' | 'mine') {
   else uni.navigateTo({ url: '/pages/mine/index' })
 }
 </script>
-<style src="./theme.css"></style>
+<style>
+@import './theme.css';
+</style>
 <style scoped>
 .ui-page {
   min-height: 100vh;

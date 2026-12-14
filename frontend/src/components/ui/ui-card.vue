@@ -3,6 +3,9 @@
     <slot />
   </view>
 </template>
+<script lang="ts">
+export default { options: { virtualHost: true, addGlobalClass: true } }
+</script>
 <script setup lang="ts">
 withDefaults(
   defineProps<{

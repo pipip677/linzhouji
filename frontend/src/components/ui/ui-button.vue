@@ -1,7 +1,7 @@
 <template>
   <button
     class="ui-button"
-    :class="[variant, size, { block }]"
+    :class="[variant, size, { block, 'is-disabled': disabled || loading }]"
     :disabled="disabled || loading"
     :loading="loading"
     :open-type="openType"
@@ -76,7 +76,7 @@ const emit = defineEmits<{ (e: 'click'): void }>()
   color: var(--ui-danger);
   background: var(--ui-danger-soft);
 }
-.ui-button[disabled] {
+.ui-button.is-disabled {
   opacity: 0.45;
 }
 .ui-button:active {

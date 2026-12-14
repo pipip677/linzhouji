@@ -111,3 +111,6 @@ pinia 引入评估（当前 composable 够用）。
 
 
 微信小程序 AppID 已在 `src/manifest.json` 的 `mp-weixin.appid` 配置为 `wx22e3ba3fed4c96bc`。开发者工具导入 `dist/build/mp-weixin`（生产构建）或 `dist/dev/mp-weixin`（开发监听），后端服务选择「不使用云服务」。编译会将该 AppID 写入生成的 `project.config.json`，不需要手工维护编译产物。服务端微信登录仍需通过环境变量配置相同 AppID 及对应 AppSecret。
+
+
+小程序构建会自动检查 WXSS 通配选择器和公共主题是否进入产物；本机已安装微信开发者工具时，还会调用其原生 WXSS 编译器验证全部样式。Linux CI 运行静态兼容检查。可在前端目录单独运行 `node scripts/check-wechat-styles.mjs`，避免仅凭 uni 编译通过就误判微信运行正常。

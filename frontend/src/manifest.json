@@ -50,6 +50,7 @@
     "quickapp" : {},
     /* 小程序特有相关 */
     "mp-weixin" : {
+        "mergeVirtualHostAttributes" : true,
         "appid" : "wx22e3ba3fed4c96bc",
         "setting" : {
             "urlCheck" : false
