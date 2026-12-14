@@ -1,5 +1,5 @@
 <template>
-  <UiCard class="feature-card" :class="[tone, { disabled }]" @click="select">
+  <view class="feature-card" :class="[tone, { disabled }]" @click="select">
     <view class="feature-top">
       <view class="feature-eyebrow">
         <view class="feature-dot" />
@@ -19,12 +19,10 @@
       <text v-if="!disabled">→</text>
     </view>
     <text v-if="note" class="feature-note">{{ note }}</text>
-  </UiCard>
+  </view>
 </template>
 
 <script setup lang="ts">
-import UiCard from './ui-card.vue'
-
 const props = withDefaults(
   defineProps<{
     title: string

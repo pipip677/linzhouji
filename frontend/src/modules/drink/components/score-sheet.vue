@@ -6,20 +6,24 @@
     @close="close"
   >
     <view class="direction">
-      <UiButton
-        :variant="direction === 1 ? 'primary' : 'secondary'"
-        :disabled="saving"
-        @click="direction = 1"
-      >
-        记账 · 累加
-      </UiButton>
-      <UiButton
-        :variant="direction === -1 ? 'primary' : 'secondary'"
-        :disabled="saving"
-        @click="direction = -1"
-      >
-        冲减 · 减分
-      </UiButton>
+      <view class="option-cell">
+        <UiButton
+          :variant="direction === 1 ? 'primary' : 'secondary'"
+          :disabled="saving"
+          @click="direction = 1"
+        >
+          记账 · 累加
+        </UiButton>
+      </view>
+      <view class="option-cell">
+        <UiButton
+          :variant="direction === -1 ? 'primary' : 'secondary'"
+          :disabled="saving"
+          @click="direction = -1"
+        >
+          冲减 · 减分
+        </UiButton>
+      </view>
     </view>
     <view class="field">
       <UiInput
@@ -32,16 +36,16 @@
       />
     </view>
     <view class="quick-values">
-      <UiButton
-        v-for="value in [1, 3, 5, 10]"
-        :key="value"
-        variant="secondary"
-        size="small"
-        :disabled="saving"
-        @click="amount = String(value)"
-      >
-        {{ value }} {{ unitName }}
-      </UiButton>
+      <view v-for="value in [1, 3, 5, 10]" :key="value" class="option-cell">
+        <UiButton
+          variant="secondary"
+          size="small"
+          :disabled="saving"
+          @click="amount = String(value)"
+        >
+          {{ value }} {{ unitName }}
+        </UiButton>
+      </view>
     </view>
     <view class="field">
       <UiInput
@@ -118,8 +122,7 @@ async function save() {
   display: flex;
   gap: 16rpx;
 }
-.direction > *,
-.quick-values > * {
+.option-cell {
   flex: 1;
   min-width: 0;
 }

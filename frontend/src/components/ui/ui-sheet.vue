@@ -31,7 +31,9 @@ function close() {
   if (!props.busy) emit('close')
 }
 </script>
-<style src="./theme.css"></style>
+<style>
+@import './theme.css';
+</style>
 <style scoped>
 .overlay {
   position: fixed;
