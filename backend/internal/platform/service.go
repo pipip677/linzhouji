@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+
+	"github.com/pipip677/linzhouji/internal/auth"
 )
 
 // ErrQRUnavailable 未配置微信小程序凭证，无法生成小程序码。
@@ -16,6 +20,7 @@ var ErrQRUnavailable = errors.New("小程序码服务未配置")
 // Service 房间生命周期用例层。角色校验在本层完成，server 只做协议转换。
 type Service struct {
 	store      *Store
+	users      *auth.Store
 	maxMembers int
 	randReader io.Reader
 	now        func() int64
@@ -29,6 +34,7 @@ type Service struct {
 func NewService(store *Store, maxMembers int) *Service {
 	return &Service{
 		store:      store,
+		users:      auth.NewStore(store.DB()),
 		maxMembers: maxMembers,
 		randReader: rand.Reader,
 		now:        func() int64 { return time.Now().Unix() },
@@ -246,6 +252,53 @@ func (s *Service) Join(ctx context.Context, code string, userID int64) (Snapshot
 		return Snapshot{}, err
 	}
 	return s.snapshotOf(ctx, s.store.db, row)
+}
+
+// AddGuest 房主手动添加成员，用户、成员、版本与审计同事务提交
+func (s *Service) AddGuest(ctx context.Context, code string, actorID int64, nickname string) (RoomMember, error) {
+	nickname = strings.TrimSpace(nickname)
+	if nickname == "" || utf8.RuneCountInString(nickname) > 24 {
+		return RoomMember{}, errors.New("成员名字须为 1–24 个字符")
+	}
+	var out RoomMember
+	err := s.withTx(ctx, func(tx DBTX) error {
+		room, err := s.store.GetActiveRoomInfoTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		_, err = s.store.RequireRoleTx(ctx, tx, room.ID, actorID, RoleOwner)
+		if err != nil {
+			return err
+		}
+		count, err := s.store.CountMembersTx(ctx, tx, room.ID)
+		if err != nil {
+			return err
+		}
+		if count >= s.maxMembers {
+			return ErrRoomFull
+		}
+		user, err := s.users.CreateTempTx(ctx, tx, nickname)
+		if err != nil {
+			return err
+		}
+		now := s.now()
+		err = s.store.AddGuestTx(ctx, tx, room.ID, user.ID, now)
+		if err != nil {
+			return err
+		}
+		err = s.store.BumpVersionTx(ctx, tx, room.ID)
+		if err != nil {
+			return err
+		}
+		err = s.store.InsertAuditTx(ctx, tx, room.ID, actorID, "guest_added",
+			map[string]any{"userId": user.ID, "nickname": nickname}, now)
+		if err != nil {
+			return err
+		}
+		out = RoomMember{UserID: user.ID, Nickname: nickname, Role: RoleMember, JoinedAt: now, IsGuest: true}
+		return nil
+	})
+	return out, err
 }
 
 // Leave 退房；owner 退房直接关房。

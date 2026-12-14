@@ -9,6 +9,11 @@ import (
 // ErrUserNotFound 用户不存在。
 var ErrUserNotFound = errors.New("用户不存在")
 
+// DBTX 用户写入所需能力，支持在房间事务内创建临时成员
+type DBTX interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // Store auth 模块全部 SQL 收口处，只依赖 *sql.DB，不出现 HTTP 类型。
 type Store struct {
 	db *sql.DB
@@ -65,8 +70,13 @@ func (s *Store) UpsertByOpenID(ctx context.Context, openID, nickname, avatarURL 
 
 // CreateTemp 创建 H5/开发期临时账号（openid 为 NULL，is_temp=1）。
 func (s *Store) CreateTemp(ctx context.Context, nickname string) (User, error) {
+	return s.CreateTempTx(ctx, s.db, nickname)
+}
+
+// CreateTempTx 事务内创建临时用户，仅落库，不签发登录凭证
+func (s *Store) CreateTempTx(ctx context.Context, tx DBTX, nickname string) (User, error) {
 	now := timeNow()
-	res, err := s.db.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`INSERT INTO users(openid, nickname, avatar_url, is_temp, created_at)
 		 VALUES(NULL, ?, '', 1, ?)`, defaultNickname(nickname), now)
 	if err != nil {
@@ -110,7 +120,7 @@ func scanUser(row rowScanner) (User, error) {
 
 func defaultNickname(name string) string {
 	if name == "" {
-		return "酒友"
+		return "成员"
 	}
 	return name
 }

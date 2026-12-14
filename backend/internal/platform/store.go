@@ -22,11 +22,11 @@ type rowScanner interface {
 
 // ErrRoomNotFound 房间不存在或已关房；ErrCodeConflict 房号撞号需重试。
 var (
-	ErrRoomNotFound  = errors.New("房间不存在或已关房")
-	ErrCodeConflict  = errors.New("房间号冲突")
-	ErrNotMember     = errors.New("不是房间成员")
-	ErrRoomFull      = errors.New("房间人数已达上限")
-	ErrForbidden     = errors.New("权限不足")
+	ErrRoomNotFound = errors.New("房间不存在或已关房")
+	ErrCodeConflict = errors.New("房间号冲突")
+	ErrNotMember    = errors.New("不是房间成员")
+	ErrRoomFull     = errors.New("房间人数已达上限")
+	ErrForbidden    = errors.New("权限不足")
 )
 
 // Store platform 模块 SQL 收口处。
@@ -42,19 +42,19 @@ func NewStore(db *sql.DB) *Store {
 func (s *Store) DB() *sql.DB { return s.db }
 
 type roomRow struct {
-	id               int64
-	code             string
-	title            string
-	ownerUserID      int64
-	settingsJSON     string
-	status           string
-	version          int64
-	createdAt        int64
-	locationName     string
-	locationAddress  string
-	latitude         float64
-	longitude        float64
-	closedAt         sql.NullInt64
+	id              int64
+	code            string
+	title           string
+	ownerUserID     int64
+	settingsJSON    string
+	status          string
+	version         int64
+	createdAt       int64
+	locationName    string
+	locationAddress string
+	latitude        float64
+	longitude       float64
+	closedAt        sql.NullInt64
 }
 
 // roomColumns 全列清单，保证 scanRoom 与各查询顺序一致。
@@ -151,6 +151,14 @@ func (s *Store) AddMemberTx(ctx context.Context, tx DBTX, roomID, userID int64, 
 	return true, nil
 }
 
+// AddGuestTx 加入手动成员，用户创建由 auth.Store 在同一事务内完成
+func (s *Store) AddGuestTx(ctx context.Context, tx DBTX, roomID, userID, now int64) error {
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO room_members(room_id, user_id, role, joined_at, is_guest)
+		 VALUES(?, ?, 'member', ?, 1)`, roomID, userID, now)
+	return err
+}
+
 func (s *Store) GetMemberRoleTx(ctx context.Context, tx DBTX, roomID, userID int64) (string, error) {
 	var role string
 	err := tx.QueryRowContext(ctx,
@@ -177,7 +185,7 @@ func (s *Store) ListMembers(ctx context.Context, roomID int64) ([]RoomMember, er
 // ListMembersTx 事务内版本，避免单连接池事务回调中的自死锁。
 func (s *Store) ListMembersTx(ctx context.Context, tx DBTX, roomID int64) ([]RoomMember, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT m.user_id, u.nickname, u.avatar_url, m.role, m.joined_at
+		`SELECT m.user_id, u.nickname, u.avatar_url, m.role, m.joined_at, m.is_guest
 		 FROM room_members m JOIN users u ON u.id = m.user_id
 		 WHERE m.room_id = ? ORDER BY m.joined_at, m.id`, roomID)
 	if err != nil {
@@ -188,7 +196,7 @@ func (s *Store) ListMembersTx(ctx context.Context, tx DBTX, roomID int64) ([]Roo
 	out := make([]RoomMember, 0, 8)
 	for rows.Next() {
 		var m RoomMember
-		if err := rows.Scan(&m.UserID, &m.Nickname, &m.Avatar, &m.Role, &m.JoinedAt); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Nickname, &m.Avatar, &m.Role, &m.JoinedAt, &m.IsGuest); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

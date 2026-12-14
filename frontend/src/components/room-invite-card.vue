@@ -1,54 +1,40 @@
 <template>
   <view class="invite-card">
-    <view class="side-rule" />
-
-    <view class="invite-head">
-      <view>
-        <text class="eyebrow">今晚这一桌</text>
-        <text class="title">扫码入席</text>
-      </view>
-      <view class="seal">
-        <text>入席</text>
-      </view>
+    <view class="qr-stage">
+      <image
+        v-if="officialSrc"
+        class="qr-image"
+        :src="officialSrc"
+        mode="aspectFit"
+        :style="{ width: `${canvasSize}px`, height: `${canvasSize}px` }"
+        @error="officialSrc = ''"
+      />
+      <canvas
+        v-show="!officialSrc"
+        :id="canvasId"
+        :canvas-id="canvasId"
+        class="qr-canvas"
+        :style="{ width: `${canvasSize}px`, height: `${canvasSize}px` }"
+      />
     </view>
-
-    <view class="invite-body">
-      <view class="qr-stage">
-        <image
-          v-if="officialSrc"
-          class="qr-image"
-          :src="officialSrc"
-          mode="aspectFit"
-          @error="officialSrc = ''"
-        />
-        <canvas
-          v-show="!officialSrc"
-          :id="canvasId"
-          :canvas-id="canvasId"
-          class="qr-canvas"
-          :style="{ width: `${canvasSize}px`, height: `${canvasSize}px` }"
-        />
-        <text class="qr-brand">麟州集</text>
-      </view>
-
-      <view class="invite-info">
-        <text class="invite-title">{{ title }}</text>
-        <text class="code-label">房间号</text>
-        <text class="room-code">{{ roomCode }}</text>
-        <text class="invite-hint">微信或手机相机扫码，直接进入房间</text>
-        <button class="copy-btn" @click.stop="copyCode">复制房号</button>
-      </view>
+    <text class="invite-title">{{ title }}</text>
+    <view class="code-line">
+      <text class="room-code">{{ roomCode }}</text>
+      <button class="copy-code" @click="copyCode">复制房号</button>
     </view>
-
-    <view class="invite-foot">
-      <text>人齐开席 · 酒账有数</text>
-      <text class="serial">NO. {{ roomCode.slice(-4) }}</text>
-    </view>
+    <text class="invite-hint">扫码入席，或把下方邀请链接发给好友</text>
   </view>
 </template>
-
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+} from 'vue'
 import { getRoomQrCode } from '@/modules/room/api'
 import { buildRoomJoinUrl, createQrMatrix } from '@/modules/room/invite'
 
@@ -78,9 +64,9 @@ function drawFallbackQr() {
   const cellSize = canvasSize.value / units
   const ctx = uni.createCanvasContext(canvasId, instance?.proxy)
 
-  ctx.setFillStyle('#fffdf8')
+  ctx.setFillStyle('#ffffff')
   ctx.fillRect(0, 0, canvasSize.value, canvasSize.value)
-  ctx.setFillStyle('#173d31')
+  ctx.setFillStyle('#143e31')
   for (let row = 0; row < matrix.size; row += 1) {
     for (let col = 0; col < matrix.size; col += 1) {
       if (!matrix.modules[row][col]) continue
@@ -114,7 +100,7 @@ function copyCode() {
 }
 
 onMounted(async () => {
-  canvasSize.value = Math.min(236, Math.max(176, Math.round(uni.upx2px(360))))
+  canvasSize.value = Math.min(196, Math.max(160, Math.round(uni.upx2px(330))))
   await nextTick()
   drawFallbackQr()
   void loadOfficialQr()
@@ -134,168 +120,63 @@ onUnmounted(() => {
   disposed = true
 })
 </script>
-
 <style scoped>
 .invite-card {
-  position: relative;
-  overflow: hidden;
-  margin-bottom: 24rpx;
-  padding: 34rpx 32rpx 24rpx 44rpx;
-  color: #173d31;
-  background: #fffdf8;
-  border: 2rpx solid #d8cdb8;
-  box-shadow: 0 18rpx 40rpx rgba(23, 61, 49, 0.08);
+  padding: 28rpx 20rpx;
+  text-align: center;
+  border: 1px solid var(--ui-border);
+  border-radius: 28rpx;
+  background: var(--ui-bg);
 }
-
-.side-rule {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 18rpx;
-  width: 5rpx;
-  background: #9f2f2a;
-}
-
-.invite-head,
-.invite-body,
-.invite-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.invite-head {
-  padding-bottom: 24rpx;
-  border-bottom: 2rpx solid #e5dccb;
-}
-
-.eyebrow {
-  display: block;
-  color: #7b7468;
-  font-size: 22rpx;
-  letter-spacing: 5rpx;
-}
-
-.title {
-  display: block;
-  margin-top: 6rpx;
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 44rpx;
-  font-weight: 700;
-  letter-spacing: 3rpx;
-}
-
-.seal {
-  display: flex;
-  width: 72rpx;
-  height: 72rpx;
-  align-items: center;
-  justify-content: center;
-  color: #9f2f2a;
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 23rpx;
-  font-weight: 700;
-  letter-spacing: 2rpx;
-  border: 3rpx solid #9f2f2a;
-  transform: rotate(-5deg);
-}
-
-.invite-body {
-  align-items: flex-start;
-  gap: 28rpx;
-  padding: 28rpx 0 26rpx;
-}
-
 .qr-stage {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12rpx 12rpx 8rpx;
+  display: inline-block;
+  padding: 20rpx;
+  border: 1px solid var(--ui-border);
+  border-radius: 24rpx;
   background: #fff;
-  border: 2rpx solid #173d31;
 }
-
 .qr-canvas,
 .qr-image {
   display: block;
 }
-
-.qr-brand {
-  margin-top: 6rpx;
-  color: #173d31;
-  font-size: 19rpx;
-  letter-spacing: 5rpx;
-}
-
-.invite-info {
-  min-width: 0;
-  flex: 1;
-  padding-top: 4rpx;
-}
-
 .invite-title {
   display: block;
-  overflow: hidden;
-  color: #173d31;
-  font-size: 28rpx;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.code-label {
-  display: block;
   margin-top: 24rpx;
-  color: #8b8478;
-  font-size: 21rpx;
+  color: var(--ui-text);
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.code-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20rpx;
+  margin-top: 16rpx;
+}
+.room-code {
+  color: var(--ui-primary);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 36rpx;
+  font-weight: 600;
   letter-spacing: 4rpx;
 }
-
-.room-code {
-  display: block;
-  margin-top: 2rpx;
-  color: #9f2f2a;
-  font-family: "Courier New", monospace;
-  font-size: 42rpx;
-  font-weight: 700;
-  letter-spacing: 5rpx;
-}
-
-.invite-hint {
-  display: block;
-  margin-top: 14rpx;
-  color: #6d766f;
+.copy-code {
+  margin: 0;
+  padding: 8rpx 14rpx;
+  color: var(--ui-secondary);
   font-size: 22rpx;
-  line-height: 1.55;
+  line-height: 1.5;
+  background: #fff;
+  border-radius: 12rpx;
 }
-
-.copy-btn {
-  width: 100%;
-  margin-top: 20rpx;
-  padding: 0;
-  color: #173d31;
-  font-size: 23rpx;
-  font-weight: 700;
-  line-height: 58rpx;
-  background: transparent;
-  border: 2rpx solid #b9ad98;
-  border-radius: 0;
-}
-
-.copy-btn::after {
+.copy-code::after {
   border: 0;
 }
-
-.invite-foot {
-  padding-top: 18rpx;
-  color: #857e72;
-  font-size: 20rpx;
-  letter-spacing: 2rpx;
-  border-top: 2rpx dashed #d8cdb8;
-}
-
-.serial {
-  font-family: "Courier New", monospace;
+.invite-hint {
+  display: block;
+  margin-top: 20rpx;
+  color: var(--ui-secondary);
+  font-size: 22rpx;
+  line-height: 1.6;
 }
 </style>

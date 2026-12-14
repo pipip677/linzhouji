@@ -47,6 +47,7 @@ message MemberScore {
   int64 balance = 5;           // 当前余额（个，可为负）
   int64 drunk_total = 6;       // 累计喝了多少个（正向流水和，排名口径）
   BottleUnits display = 7;     // 余额的瓶/个展示
+  bool is_guest = 8;           // 手动添加的成员
 }
 
 message MemberScoreView {

@@ -7,12 +7,12 @@ import (
 
 // RoomInfo 暴露给业务模块的房间只读信息（防腐层：不泄露 roomRow 存储结构）。
 type RoomInfo struct {
-	ID            int64
-	Code          string
-	OwnerUserID   int64
-	Status        string
-	Version       int64
-	Settings      RoomSettings
+	ID          int64
+	Code        string
+	OwnerUserID int64
+	Status      string
+	Version     int64
+	Settings    RoomSettings
 }
 
 func roomRowToInfo(r roomRow) (RoomInfo, error) {
@@ -24,6 +24,15 @@ func roomRowToInfo(r roomRow) (RoomInfo, error) {
 		ID: r.id, Code: r.code, OwnerUserID: r.ownerUserID,
 		Status: r.status, Version: r.version, Settings: settings,
 	}, nil
+}
+
+// GetRoomInfo 按房号读取房间信息，包含已关房档案
+func (s *Store) GetRoomInfo(ctx context.Context, code string) (RoomInfo, error) {
+	row, err := s.GetRoomAnyStatus(ctx, code)
+	if err != nil {
+		return RoomInfo{}, err
+	}
+	return roomRowToInfo(row)
 }
 
 // GetActiveRoomInfo 按房号查进行中的房间（模块用例入口）。

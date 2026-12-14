@@ -45,7 +45,7 @@ export function useAuth() {
   }
 
   // 小程序走 wx.login；H5/开发期降级 devLogin。
-  async function ensureLogin(nickname = '酒友'): Promise<User> {
+  async function ensureLogin(nickname = '成员'): Promise<User> {
     if (state.user) return state.user
     state.loading = true
     try {
