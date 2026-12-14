@@ -91,7 +91,7 @@ func TestDefaultNickname(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.User.Nickname != "酒友" {
+	if res.User.Nickname != "成员" {
 		t.Fatalf("空昵称应给默认值，实际 %q", res.User.Nickname)
 	}
 }

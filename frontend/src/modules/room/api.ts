@@ -4,6 +4,7 @@ import { API_V1 } from '@/config'
 import type {
   ListMyRoomsResponse,
   RoomLocation,
+  RoomMember,
   RoomSettings,
   RoomShareInfo,
   RoomSnapshot,
@@ -14,12 +15,18 @@ export interface CreateRoomPayload {
   location?: Partial<RoomLocation>
 }
 
-export function createRoom(payload: CreateRoomPayload = {}): Promise<RoomSnapshot> {
+export function createRoom(
+  payload: CreateRoomPayload = {},
+): Promise<RoomSnapshot> {
   return http.post<RoomSnapshot>('/rooms', payload)
 }
 
 export function joinRoom(code: string): Promise<RoomSnapshot> {
   return http.post<RoomSnapshot>(`/rooms/${code}/join`)
+}
+
+export function addGuest(code: string, nickname: string): Promise<RoomMember> {
+  return http.post<RoomMember>(`/rooms/${code}/guests`, { nickname })
 }
 
 export function leaveRoom(code: string): Promise<void> {
@@ -37,7 +44,11 @@ export function updateLocation(
   return http.put<RoomSnapshot>(`/rooms/${code}/location`, { location })
 }
 
-export function listMyRooms(status = '', cursor = 0, limit = 20): Promise<ListMyRoomsResponse> {
+export function listMyRooms(
+  status = '',
+  cursor = 0,
+  limit = 20,
+): Promise<ListMyRoomsResponse> {
   const q = `?status=${encodeURIComponent(status)}&cursor=${cursor}&limit=${limit}`
   return http.get<ListMyRoomsResponse>(`/me/rooms${q}`)
 }

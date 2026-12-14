@@ -55,6 +55,7 @@ export interface RoomMember {
   avatarUrl: string
   role: 'owner' | 'admin' | 'member'
   joinedAt: number
+  isGuest: boolean
 }
 
 export interface RoomSnapshot {
@@ -102,6 +103,7 @@ export interface MemberScore {
   role: string
   balance: number
   drunkTotal: number
+  isGuest: boolean
   display: BottleUnits
 }
 

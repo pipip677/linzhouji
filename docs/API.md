@@ -24,6 +24,7 @@
 | GET | `/me/rooms?status=&cursor=&limit=` | 登录用户 | 我参与过的酒局（含已关房），倒序游标分页；status 空=全部 | ✅ |
 | GET | `/rooms/{code}` | 房间成员 | 全量快照 `RoomSnapshot`，**已关房的档案成员仍可查看**，非成员 403 | ✅ |
 | POST | `/rooms/{code}/join` | 登录用户 | 进房，幂等，返回 `RoomSnapshot`；房间满返回 `ROOM_FULL`；已关房 404 | ✅ |
+| POST | `/rooms/{code}/guests` | owner | 手动添加成员，body=`AddGuestRequest`；返回 201 `RoomMember`，不签发登录凭证 | ✅ |
 | POST | `/rooms/{code}/leave` | 成员 | 退房；owner 退房触发关房，成功返回 204 | ✅ |
 | GET | `/rooms/{code}/qrcode` | 房间成员 | 房间小程序码（`image/jpeg` 二进制，非 JSON）；未配置微信凭证返回 `QR_UNAVAILABLE` 503 | ✅ |
 | PUT | `/rooms/{code}/location` | owner/admin | 更新酒局地点，body=`UpdateLocationRequest` | ✅ |
@@ -40,7 +41,12 @@
 - 房号生成撞唯一索引时服务端自动换号重试（上限 5 次），调用方无感知
 - 所有写操作在事务内完成，并推进 `rooms.version`（WS 事件对账基准）；
   审计动作：`room_created` / `member_joined` / `member_left` / `room_closed`
-- 关房后任何访问返回 `ROOM_NOT_FOUND`，房号空间可被新房间复用
+- 关房后禁止加入、添加成员和记分；原成员仍可查看快照、记分板与流水
+- `POST /rooms/{code}/guests` 请求示例：`{"nickname":"老张"}`；昵称去除首尾空白后须为 1–24 个字符，否则 `BAD_REQUEST`
+- 响应示例：`{"userId":123,"nickname":"老张","avatarUrl":"","role":"member","joinedAt":1797200000,"isGuest":true}`
+- 手动成员计入人数上限，可与自行加入的成员共同记分；真实用户加入不会自动认领同名手动成员
+- 添加手动成员、写审计 `guest_added`、推进房间版本在同一事务内完成；`isGuest=false` 表示真实加入的成员
+- 登录时未填写昵称，默认使用「成员」
 
 ## 3. 喝酒记分模块（drink）
 

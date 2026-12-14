@@ -23,6 +23,7 @@ type MemberScore struct {
 	Balance    int64       `json:"balance"`
 	DrunkTotal int64       `json:"drunkTotal"`
 	Display    BottleUnits `json:"display"`
+	IsGuest    bool        `json:"isGuest"`
 }
 
 // ScoreView 房间记分视图：成员汇总 + 统计卡片。

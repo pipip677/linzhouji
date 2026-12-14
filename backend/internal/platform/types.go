@@ -102,6 +102,7 @@ type RoomMember struct {
 	Avatar   string `json:"avatarUrl"`
 	Role     string `json:"role"`
 	JoinedAt int64  `json:"joinedAt"`
+	IsGuest  bool   `json:"isGuest"`
 }
 
 // 角色与房间状态常量。

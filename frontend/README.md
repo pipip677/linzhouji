@@ -38,7 +38,7 @@ src/
 │   ├── room/join      #   进房：手输房号 + 扫码，scene 冷启动解析
 │   ├── room/detail    #   房间详情：统计卡片、成员记分、最新流水
 │   └── mine/          #   我的房间：跨模块历史、类型/日期/房号筛选
-├── components/        # 跨模块组件：房间邀请二维码卡片
+├── components/        # 跨模块组件：ui/ 公共界面组件、房间邀请二维码卡片
 ├── App.vue            # 启动回查登录态
 ├── pages.json         # 路由与导航样式
 └── manifest.json      # 应用配置（mp-weixin.appid 待填，应用名麟州集）
@@ -64,5 +64,36 @@ src/
 API 封装、瓶个换算纯函数、房间邀请二维码（官方小程序码优先、H5 二维码兜底）、
 跨模块“我的房间”历史与类型/日期/房号筛选，H5 与小程序双端构建通过。
 
-下一步：记分交互弹层（owner/admin 操作）、WS 实时刷新、canvas 战报分享图、
+本次新增：房主手动添加成员、邀请链接与微信分享、owner/admin 加减分弹层；
+主页、我的房间及喝酒记分页使用公共浅色墨绿组件，麻将页面保留现有 UI。
+
+下一步：WS 实时刷新、canvas 战报分享图、
 pinia 引入评估（当前 composable 够用）。
+
+
+## 5. 公共 UI 组件
+
+`src/components/ui/` 提供跨模块界面组件，显式引入即可复用，不依赖喝酒业务。
+`theme.css` 仅作用于 `.ui-theme` 容器，不覆盖 `App.vue` 或旧麻将主题。
+
+| 组件 | 用途 | 主要参数 |
+| --- | --- | --- |
+| `ui-page.vue` | 页面容器、移动端留白与可选底部导航 | `activeTab`（home/mine，可省略） |
+| `ui-card.vue` | 卡片 | `tone`（default/primary/soft/warm）、`compact` |
+| `ui-button.vue` | 操作按钮，支持微信分享 | `variant`、`size`、`loading`、`disabled`、`openType` |
+| `ui-input.vue` | 输入框与标签 | `v-model`、`label`、`maxlength`、`monospace` |
+| `ui-avatar.vue` | 头像或名字首字 | `name`、`src`、`size`、`tone` |
+| `ui-badge.vue` | 角色、状态标签 | `tone`、`dot` |
+| `ui-sheet.vue` | 底部操作弹层 | `title`、`description`、`busy`、`scrollable`、`close` 事件 |
+| `ui-empty.vue` | 空数据、加载或错误反馈 | `title`、`description`、操作插槽 |
+
+```vue
+<UiPage>
+  <UiCard>
+    <UiInput v-model="nickname" label="成员名字" />
+    <UiButton :loading="saving" @click="save">保存</UiButton>
+  </UiCard>
+</UiPage>
+```
+
+麻将未来改版时可以按页面逐步引入这些组件，本次不修改其页面或全局样式。

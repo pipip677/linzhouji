@@ -12,10 +12,10 @@ import (
 
 // Service drink 用例层。
 type Service struct {
-	db      *sql.DB
-	store   *Store
-	rooms   *platform.Store
-	now     func() int64
+	db    *sql.DB
+	store *Store
+	rooms *platform.Store
+	now   func() int64
 }
 
 func NewService(db *sql.DB, store *Store, rooms *platform.Store) *Service {
@@ -114,7 +114,7 @@ func (s *Service) RevokeRecord(ctx context.Context, code string, operatorID, rec
 
 // ScoreBoard 房间记分视图：成员余额/累计 + 统计卡片，房间成员可见。
 func (s *Service) ScoreBoard(ctx context.Context, code string, userID int64) (ScoreView, error) {
-	room, err := s.rooms.GetActiveRoomInfo(ctx, code)
+	room, err := s.rooms.GetRoomInfo(ctx, code)
 	if err != nil {
 		return ScoreView{}, err
 	}
@@ -145,6 +145,7 @@ func (s *Service) ScoreBoard(ctx context.Context, code string, userID int64) (Sc
 			Nickname:   m.Nickname,
 			AvatarURL:  m.Avatar,
 			Role:       m.Role,
+			IsGuest:    m.IsGuest,
 			Balance:    balance,
 			DrunkTotal: agg.drunkTotal,
 			Display:    FormatBottleUnits(balance, room.Settings.BottleSize),
@@ -164,7 +165,7 @@ func (s *Service) ScoreBoard(ctx context.Context, code string, userID int64) (Sc
 
 // RecordsPage 流水分页，房间成员可见。
 func (s *Service) RecordsPage(ctx context.Context, code string, userID, cursor int64, limit int) ([]Record, int64, error) {
-	room, err := s.rooms.GetActiveRoomInfo(ctx, code)
+	room, err := s.rooms.GetRoomInfo(ctx, code)
 	if err != nil {
 		return nil, 0, err
 	}

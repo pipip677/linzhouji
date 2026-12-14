@@ -1,107 +1,143 @@
 <template>
-  <view class="page">
-    <view class="paper">
-      <view class="header">
-        <text class="kicker">麟州集 · 房间簿</text>
-        <text class="title">我的房间</text>
-        <text class="lead">喝过的酒、打过的牌，按类型留在这里。</text>
+  <UiPage active-tab="mine">
+    <view class="profile">
+      <UiAvatar
+        :name="authState.user?.nickname || '我'"
+        :src="authState.user?.avatarUrl"
+        size="large"
+      />
+      <view class="profile-copy">
+        <text class="eyebrow">我的麟州集</text>
+        <text class="profile-name">
+          {{ authState.user?.nickname || '欢迎来坐坐' }}
+        </text>
+        <text class="profile-sub">房间和酒账，随时回来查看。</text>
       </view>
-
-      <view v-if="!isLoggedIn" class="login-panel">
-        <text class="login-title">登录后查看房间历史</text>
-        <text class="login-sub">每个房间的人数、状态和你的记录都会保留</text>
-        <button class="login-btn" @click="login">登录麟州集</button>
-      </view>
-
-      <template v-else>
-        <view class="category-bar">
-          <view
-            v-for="tab in tabs"
-            :key="tab.kind"
-            class="category"
-            :class="{ active: category === tab.kind }"
-            @click="category = tab.kind"
-          >
-            <text>{{ tab.label }}</text>
-            <text class="category-count">{{ countOf(tab.kind) }}</text>
-          </view>
-        </view>
-
-        <view class="filter-panel">
-          <view class="filter-row">
-            <text class="filter-label">时间</text>
-            <view class="date-options">
-              <view
-                v-for="option in dateOptions"
-                :key="option.value"
-                class="date-option"
-                :class="{ active: dateFilter === option.value }"
-                @click="dateFilter = option.value"
-              >
-                {{ option.label }}
-              </view>
-              <picker mode="date" :value="customDate" @change="onDatePick">
-                <view class="date-option custom-date" :class="{ active: dateFilter === 'custom' }">
-                  {{ dateFilter === 'custom' && customDate ? customDate : '指定日期' }}
-                </view>
-              </picker>
-            </view>
-          </view>
-          <view class="room-filter-row">
-            <text class="filter-label">房间</text>
-            <input
-              v-model="roomQuery"
-              class="room-filter"
-              placeholder="搜索房号或房间名"
-              confirm-type="search"
-            />
-            <text v-if="roomQuery" class="clear-filter" @click="roomQuery = ''">清除</text>
-          </view>
-        </view>
-
-        <view v-if="loading" class="empty-state">
-          <text class="empty-title">正在翻房间簿…</text>
-        </view>
-        <view v-else-if="!visibleRooms.length" class="empty-state">
-          <text class="empty-title">{{ category === 'all' ? '还没有房间记录' : '这个分类还没有房间' }}</text>
-          <text class="empty-sub">从首页开一桌，记录会自动归档到这里</text>
-        </view>
-
-        <view v-else class="history-list">
-          <text class="result-count">找到 {{ visibleRooms.length }} 个房间</text>
-          <view
-            v-for="item in visibleRooms"
-            :key="`${item.kind}-${item.code}`"
-            class="room-entry"
-            :class="{ archived: item.archived }"
-            @click="openRoom(item)"
-          >
-            <view class="entry-top">
-              <text class="kind-tag" :class="item.kind">{{ item.kindLabel }}</text>
-              <text class="status-tag" :class="{ closed: item.archived }">{{ item.statusLabel }}</text>
-              <text class="entry-date">{{ formatDate(item.createdAt) }}</text>
-            </view>
-
-            <text class="room-title">{{ item.title }}</text>
-            <view class="entry-meta">
-              <text>{{ item.memberCount }} 人</text>
-              <text class="meta-divider">·</text>
-              <text>{{ item.metaText }}</text>
-            </view>
-
-            <view class="entry-foot">
-              <text class="room-code">{{ item.code }}</text>
-              <text class="entry-action">{{ item.archived ? '查看记录' : '进入房间 →' }}</text>
-            </view>
-          </view>
-        </view>
-      </template>
     </view>
-  </view>
+    <UiCard v-if="!isLoggedIn">
+      <UiEmpty
+        title="把相聚的记录留在这里"
+        description="登录后，查看你参与过的酒局和牌局。"
+      >
+        <UiButton @click="login">登录麟州集</UiButton>
+      </UiEmpty>
+    </UiCard>
+    <template v-else>
+      <UiCard class="summary">
+        <view class="summary-item">
+          <text>{{ rooms.length }}</text>
+          <text>参与房间</text>
+        </view>
+        <view class="summary-item">
+          <text>{{ activeRoomCount }}</text>
+          <text>进行中</text>
+        </view>
+        <view class="summary-item">
+          <text>{{ countOf('drink') }}</text>
+          <text>喝酒记分</text>
+        </view>
+      </UiCard>
+      <view class="section-head">
+        <text class="section-title">我的房间</text>
+        <UiButton
+          size="small"
+          variant="ghost"
+          :block="false"
+          :loading="loading"
+          @click="load"
+        >
+          刷新 ↻
+        </UiButton>
+      </view>
+      <view class="categories">
+        <view
+          v-for="tab in tabs"
+          :key="tab.kind"
+          class="category"
+          :class="{ active: category === tab.kind }"
+          @click="category = tab.kind"
+        >
+          <text>{{ tab.label }}</text>
+          <text class="category-count">{{ countOf(tab.kind) }}</text>
+        </view>
+      </view>
+      <UiCard compact class="filters">
+        <UiInput v-model="roomQuery" placeholder="搜索房号或房间名" />
+        <view class="date-options">
+          <view
+            v-for="option in dateOptions"
+            :key="option.value"
+            class="date-option"
+            :class="{ active: dateFilter === option.value }"
+            @click="dateFilter = option.value"
+          >
+            {{ option.label }}
+          </view>
+          <picker mode="date" :value="customDate" @change="onDatePick">
+            <view
+              class="date-option"
+              :class="{ active: dateFilter === 'custom' }"
+            >
+              {{
+                dateFilter === 'custom' && customDate ? customDate : '选日期'
+              }}
+            </view>
+          </picker>
+        </view>
+      </UiCard>
+      <UiEmpty v-if="loading" title="正在查找你的房间…" />
+      <UiEmpty
+        v-else-if="!visibleRooms.length"
+        :title="rooms.length ? '没有找到符合条件的房间' : '还没有房间记录'"
+        :description="
+          rooms.length
+            ? '换个分类、日期或关键词试试。'
+            : '去首页开一桌，记录会自动保存在这里。'
+        "
+      />
+      <view v-else class="history-list">
+        <text class="result-count">{{ visibleRooms.length }} 个房间</text>
+        <UiCard
+          v-for="item in visibleRooms"
+          :key="`${item.kind}-${item.code}`"
+          class="room-entry"
+          @click="openRoom(item)"
+        >
+          <view class="entry-top">
+            <UiBadge :tone="item.kind === 'drink' ? 'success' : 'warm'">
+              {{ item.kindLabel }}
+            </UiBadge>
+            <UiBadge :tone="item.archived ? 'muted' : 'success'" dot>
+              {{ item.statusLabel }}
+            </UiBadge>
+            <text class="entry-date">{{ formatDate(item.createdAt) }}</text>
+          </view>
+          <text class="room-title">{{ item.title }}</text>
+          <text class="entry-meta">
+            {{ item.memberCount }} 人 · {{ item.metaText }}
+          </text>
+          <view class="entry-foot">
+            <text class="room-code">{{ item.code }}</text>
+            <text class="entry-action">
+              {{ item.archived ? '查看记录' : '继续这一局' }}
+              <text class="arrow">›</text>
+            </text>
+          </view>
+        </UiCard>
+      </view>
+    </template>
+  </UiPage>
 </template>
-
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import UiPage from '@/components/ui/ui-page.vue'
+import UiCard from '@/components/ui/ui-card.vue'
+import UiButton from '@/components/ui/ui-button.vue'
+import UiInput from '@/components/ui/ui-input.vue'
+import UiBadge from '@/components/ui/ui-badge.vue'
+import UiAvatar from '@/components/ui/ui-avatar.vue'
+import UiEmpty from '@/components/ui/ui-empty.vue'
+
 import { onShow } from '@dcloudio/uni-app'
 import { listMyRooms } from '@/modules/room/api'
 import { listMyMahjongRooms } from '@/modules/mahjong/api'
@@ -144,7 +180,7 @@ const category = ref<Category>('all')
 const dateFilter = ref<DateFilter>('all')
 const customDate = ref('')
 const roomQuery = ref('')
-const { ensureLogin, isLoggedIn } = useAuth()
+const { ensureLogin, isLoggedIn, state: authState } = useAuth()
 
 const tabs: Array<{ kind: Category; label: string }> = [
   { kind: 'all', label: '全部' },
@@ -159,12 +195,18 @@ const dateOptions: Array<{ value: DateFilter; label: string }> = [
   { value: '30d', label: '近30天' },
 ]
 
+const activeRoomCount = computed(
+  () => rooms.value.filter((room) => !room.archived).length,
+)
+
 const visibleRooms = computed(() => {
   const keyword = roomQuery.value.trim().toLowerCase()
   return rooms.value.filter((room) => {
-    const categoryMatched = category.value === 'all' || room.kind === category.value
+    const categoryMatched =
+      category.value === 'all' || room.kind === category.value
     const dateMatched = matchesDate(room.createdAt)
-    const roomMatched = !keyword ||
+    const roomMatched =
+      !keyword ||
       room.code.toLowerCase().includes(keyword) ||
       room.title.toLowerCase().includes(keyword)
     return categoryMatched && dateMatched && roomMatched
@@ -238,13 +280,20 @@ async function load() {
     nextRooms.push(...drinkResult.value.rooms.map(mapDrink))
   }
   if (mahjongResult.status === 'fulfilled') {
-    nextRooms.push(...mahjongResult.value.rooms.map((room) =>
-      mapMahjong(room as MahjongHistorySource),
-    ))
+    nextRooms.push(
+      ...mahjongResult.value.rooms.map((room) =>
+        mapMahjong(room as MahjongHistorySource),
+      ),
+    )
   }
-  rooms.value = nextRooms.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
+  rooms.value = nextRooms.sort(
+    (a, b) => toMillis(b.createdAt) - toMillis(a.createdAt),
+  )
 
-  if (drinkResult.status === 'rejected' && mahjongResult.status === 'rejected') {
+  if (
+    drinkResult.status === 'rejected' &&
+    mahjongResult.status === 'rejected'
+  ) {
     const error = drinkResult.reason as Error
     uni.showToast({ icon: 'none', title: error.message || '房间历史加载失败' })
   }
@@ -267,10 +316,16 @@ function matchesDate(value: number): boolean {
   const created = new Date(toMillis(value))
   if (Number.isNaN(created.getTime())) return false
   const now = new Date()
-  if (dateFilter.value === 'custom') return dateKey(created) === customDate.value
+  if (dateFilter.value === 'custom')
+    return dateKey(created) === customDate.value
 
-  const days = dateFilter.value === 'today' ? 0 : dateFilter.value === '7d' ? 6 : 29
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)
+  const days =
+    dateFilter.value === 'today' ? 0 : dateFilter.value === '7d' ? 6 : 29
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - days,
+  )
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
   return created >= start && created < end
 }
@@ -304,307 +359,193 @@ function openRoom(room: HistoryRoom) {
 }
 
 async function login() {
-  await ensureLogin()
-  await load()
+  try {
+    await ensureLogin()
+    await load()
+  } catch (e) {
+    uni.showToast({ icon: 'none', title: (e as Error).message })
+  }
 }
 
 onShow(() => {
   void load()
 })
 </script>
-
 <style scoped>
-.page {
-  min-height: 100vh;
-  padding: 24rpx 24rpx 56rpx;
-  background-color: #ece5d8;
-  background-image:
-    linear-gradient(rgba(255, 253, 248, 0.76), rgba(255, 253, 248, 0.76)),
-    repeating-linear-gradient(0deg, transparent 0, transparent 11rpx, rgba(23, 61, 49, 0.04) 12rpx);
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin: 20rpx 0 40rpx;
 }
-
-.paper {
-  position: relative;
-  padding: 42rpx 30rpx 32rpx;
-  overflow: hidden;
-  background: #fffdf8;
-  border: 2rpx solid #d6cab4;
-  box-shadow: 0 22rpx 52rpx rgba(23, 61, 49, 0.1);
+.profile-copy {
+  min-width: 0;
+  flex: 1;
 }
-
-.paper::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 8rpx;
-  content: "";
-  background: #173d31;
-}
-
-.kicker {
+.eyebrow {
   display: block;
-  color: #8a8172;
-  font-size: 21rpx;
-  letter-spacing: 6rpx;
+  color: var(--ui-secondary);
+  font-size: 23rpx;
 }
-
-.title {
+.profile-name {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--ui-text);
+  font-size: 42rpx;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-sub {
   display: block;
   margin-top: 10rpx;
-  color: #173d31;
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 52rpx;
-  font-weight: 700;
-  letter-spacing: 3rpx;
-}
-
-.lead {
-  display: block;
-  margin-top: 14rpx;
-  color: #758078;
+  color: var(--ui-secondary);
   font-size: 24rpx;
 }
-
-.category-bar {
+.summary {
   display: flex;
-  gap: 10rpx;
-  margin-top: 32rpx;
-  padding-bottom: 20rpx;
-  border-bottom: 2rpx solid #e2d9ca;
+  padding: 30rpx 16rpx;
 }
-
+.summary-item {
+  flex: 1;
+  text-align: center;
+  border-right: 1px solid var(--ui-border);
+}
+.summary-item:last-child {
+  border: 0;
+}
+.summary-item text:first-child {
+  display: block;
+  color: var(--ui-primary);
+  font-size: 46rpx;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.summary-item text:last-child {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--ui-secondary);
+  font-size: 23rpx;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 32rpx 0 14rpx;
+}
+.section-title {
+  font-size: 34rpx;
+  font-weight: 650;
+}
+.categories {
+  display: flex;
+  gap: 8rpx;
+  padding: 8rpx;
+  margin-bottom: 24rpx;
+  border-radius: 24rpx;
+  background: #e9eeeb;
+}
 .category {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
-  padding: 16rpx 8rpx;
-  color: #7e776b;
-  font-size: 23rpx;
-  border: 2rpx solid transparent;
+  gap: 10rpx;
+  padding: 18rpx 4rpx;
+  border-radius: 18rpx;
+  color: var(--ui-secondary);
+  font-size: 24rpx;
+  white-space: nowrap;
 }
-
 .category.active {
-  color: #fffdf8;
-  font-weight: 700;
-  background: #173d31;
+  color: var(--ui-primary);
+  background: #fff;
+  font-weight: 600;
+  box-shadow: 0 3rpx 10rpx rgba(25, 58, 42, 0.04);
 }
-
 .category-count {
-  font-family: "Courier New", monospace;
-  font-size: 19rpx;
-  opacity: 0.72;
-}
-
-.filter-panel {
-  padding: 22rpx 0 20rpx;
-  border-bottom: 2rpx dashed #d9cfbe;
-}
-
-.filter-row,
-.room-filter-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 14rpx;
-}
-
-.room-filter-row {
-  align-items: center;
-  margin-top: 16rpx;
-}
-
-.filter-label {
-  width: 54rpx;
-  flex: 0 0 54rpx;
-  padding-top: 9rpx;
-  color: #8a8172;
   font-size: 21rpx;
+  opacity: 0.75;
 }
-
+.filters {
+  margin-bottom: 24rpx;
+}
 .date-options {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
-  gap: 8rpx;
+  gap: 12rpx;
+  margin-top: 20rpx;
 }
-
 .date-option {
-  padding: 8rpx 14rpx;
-  color: #726c62;
-  font-size: 21rpx;
-  border: 2rpx solid #d8cdb8;
+  padding: 10rpx 16rpx;
+  color: var(--ui-secondary);
+  font-size: 22rpx;
+  border-radius: 13rpx;
+  background: var(--ui-bg);
 }
-
 .date-option.active {
-  color: #fffdf8;
-  background: #173d31;
-  border-color: #173d31;
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  font-weight: 600;
 }
-
-.custom-date {
-  min-width: 112rpx;
-  text-align: center;
-}
-
-.room-filter {
-  height: 62rpx;
-  flex: 1;
-  padding: 0 16rpx;
-  color: #173d31;
-  font-size: 23rpx;
-  background: #f7f2e8;
-  border: 2rpx solid #d8cdb8;
-}
-
-.clear-filter {
-  color: #a3312c;
-  font-size: 21rpx;
-}
-
-.history-list {
-  margin-top: 6rpx;
-}
-
 .result-count {
   display: block;
-  padding: 18rpx 2rpx 4rpx;
-  color: #9a9285;
-  font-size: 20rpx;
-  letter-spacing: 1rpx;
+  margin: 28rpx 4rpx 20rpx;
+  color: var(--ui-muted);
+  font-size: 23rpx;
 }
-
 .room-entry {
-  padding: 26rpx 2rpx 22rpx;
-  border-bottom: 2rpx solid #e7dfd2;
+  margin-bottom: 20rpx;
 }
-
-.room-entry:last-child {
-  border-bottom: 0;
-}
-
-.room-entry.archived {
-  opacity: 0.7;
-}
-
 .entry-top {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 10rpx;
 }
-
-.kind-tag,
-.status-tag {
-  padding: 4rpx 12rpx;
-  font-size: 20rpx;
-  border: 2rpx solid currentColor;
-}
-
-.kind-tag.drink {
-  color: #1f6b4a;
-}
-
-.kind-tag.mahjong {
-  color: #9b5d15;
-}
-
-.status-tag {
-  color: #a3312c;
-  border-color: #d9aaa2;
-}
-
-.status-tag.closed {
-  color: #8c867b;
-  border-color: #d7d0c3;
-}
-
 .entry-date {
   margin-left: auto;
-  color: #9a9285;
-  font-family: "Courier New", monospace;
-  font-size: 20rpx;
+  color: var(--ui-muted);
+  font-size: 23rpx;
 }
-
 .room-title {
   display: block;
-  margin-top: 18rpx;
-  color: #173d31;
-  font-family: "Songti SC", "STSong", serif;
+  margin-top: 26rpx;
   font-size: 32rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
-
 .entry-meta {
-  display: flex;
-  align-items: center;
-  gap: 9rpx;
-  margin-top: 9rpx;
-  color: #7e776b;
-  font-size: 22rpx;
+  display: block;
+  margin-top: 12rpx;
+  color: var(--ui-secondary);
+  font-size: 24rpx;
+  line-height: 1.6;
 }
-
-.meta-divider {
-  color: #b5ac9e;
-}
-
 .entry-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 20rpx;
+  gap: 16rpx;
+  margin-top: 28rpx;
+  padding-top: 24rpx;
+  border-top: 1px solid var(--ui-border);
 }
-
 .room-code {
-  color: #a3312c;
-  font-family: "Courier New", monospace;
-  font-size: 27rpx;
-  font-weight: 700;
-  letter-spacing: 4rpx;
+  color: var(--ui-secondary);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 25rpx;
+  letter-spacing: 3rpx;
 }
-
 .entry-action {
-  color: #1f6b4a;
-  font-size: 22rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  color: var(--ui-primary);
+  font-size: 24rpx;
   font-weight: 600;
 }
-
-.empty-state,
-.login-panel {
-  padding: 64rpx 20rpx 50rpx;
-  text-align: center;
-}
-
-.empty-title,
-.login-title {
-  display: block;
-  color: #173d31;
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 30rpx;
-  font-weight: 700;
-}
-
-.empty-sub,
-.login-sub {
-  display: block;
-  margin-top: 12rpx;
-  color: #918879;
-  font-size: 22rpx;
-  line-height: 1.6;
-}
-
-.login-btn {
-  width: 100%;
-  height: 88rpx;
-  margin-top: 30rpx;
-  color: #fffdf8;
-  font-size: 28rpx;
-  font-weight: 700;
-  background: #173d31;
-  border-radius: 0;
-}
-
-.login-btn::after {
-  border: 0;
+.arrow {
+  font-size: 36rpx;
+  line-height: 1;
 }
 </style>

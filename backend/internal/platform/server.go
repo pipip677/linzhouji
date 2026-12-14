@@ -25,6 +25,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /v1/me/rooms", s.handleMyRooms())
 	mux.Handle("GET /v1/rooms/{code}", s.handleSnapshot())
 	mux.Handle("POST /v1/rooms/{code}/join", s.handleJoin())
+	mux.Handle("POST /v1/rooms/{code}/guests", s.handleAddGuest())
 	mux.Handle("POST /v1/rooms/{code}/leave", s.handleLeave())
 	mux.Handle("GET /v1/rooms/{code}/qrcode", s.handleQRCode())
 	mux.Handle("PUT /v1/rooms/{code}/location", s.handleUpdateLocation())
@@ -34,6 +35,10 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 type createRoomRequest struct {
 	Settings RoomSettings `json:"settings"`
 	Location Location     `json:"location"`
+}
+
+type addGuestRequest struct {
+	Nickname string `json:"nickname"`
 }
 
 type updateLocationRequest struct {
@@ -65,6 +70,29 @@ func (s *Server) handleCreate() http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusCreated, snap)
+	})
+}
+
+func (s *Server) handleAddGuest() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		user := auth.MustCurrentUser(req.Context())
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "房间号格式非法"})
+			return
+		}
+		var in addGuestRequest
+		err := decodeBody(w, req, &in)
+		if err != nil {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "请求体不是合法 JSON"})
+			return
+		}
+		member, err := s.svc.AddGuest(req.Context(), code, user.ID, in.Nickname)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, member)
 	})
 }
 
