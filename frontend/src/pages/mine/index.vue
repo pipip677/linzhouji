@@ -482,7 +482,7 @@ onShow(() => {
   color: var(--ui-secondary);
   font-size: 22rpx;
   border-radius: 13rpx;
-  background: var(--ui-bg);
+  background: var(--ui-inset);
 }
 .date-option.active {
   color: var(--ui-primary);

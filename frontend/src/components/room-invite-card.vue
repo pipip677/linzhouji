@@ -126,7 +126,7 @@ onUnmounted(() => {
   text-align: center;
   border: 1px solid var(--ui-border);
   border-radius: 28rpx;
-  background: var(--ui-bg);
+  background: var(--ui-inset);
 }
 .qr-stage {
   display: inline-block;

@@ -29,7 +29,7 @@ withDefaults(
 }
 .muted {
   color: var(--ui-secondary);
-  background: var(--ui-bg);
+  background: var(--ui-inset);
 }
 .warm {
   color: var(--ui-warm);

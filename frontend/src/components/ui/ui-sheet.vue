@@ -94,7 +94,7 @@ function close() {
   font-size: 42rpx;
   line-height: 1;
   border-radius: 50%;
-  background: var(--ui-bg);
+  background: var(--ui-inset);
 }
 .close::after {
   border: 0;
