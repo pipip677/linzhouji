@@ -41,7 +41,7 @@ src/
 ├── components/        # 跨模块组件：ui/ 公共界面组件、房间邀请二维码卡片
 ├── App.vue            # 启动回查登录态
 ├── pages.json         # 路由与导航样式
-└── manifest.json      # 应用配置（mp-weixin.appid 待填，应用名麟州集）
+└── manifest.json      # 应用配置（mp-weixin.appid 已配置，应用名麟州集）
 ```
 
 模块内部文件不被其他模块直接 import；跨模块只走 `api/`、`store/` 与 `types/`。
@@ -108,3 +108,6 @@ pinia 引入评估（当前 composable 够用）。
 
 
 喝酒总账单按完整历史流水生成累计值，例如 `8 → 16 → 24`，主动划掉一瓶（20 个）后显示横线和结余 `4`，继续加 3 则显示 `7`。普通冲减与划瓶使用独立类型；右上角操作日志保留操作人、时间和撤销标记。读取期间核对房间版本，避免并发记分导致汇总与账单不同步。
+
+
+微信小程序 AppID 已在 `src/manifest.json` 的 `mp-weixin.appid` 配置为 `wx22e3ba3fed4c96bc`。开发者工具导入 `dist/build/mp-weixin`（生产构建）或 `dist/dev/mp-weixin`（开发监听），后端服务选择「不使用云服务」。编译会将该 AppID 写入生成的 `project.config.json`，不需要手工维护编译产物。服务端微信登录仍需通过环境变量配置相同 AppID 及对应 AppSecret。
