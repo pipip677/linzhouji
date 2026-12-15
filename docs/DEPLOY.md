@@ -107,6 +107,20 @@ docker compose -f deploy/docker-compose.yml up -d --build
 - 生产环境只在服务器 `.env` 配置 AppSecret，前端只拿 `wx.login()` 的临时 code，不保存或提交 Secret
 - `LINZHOUJI_WX_APPID` 必须与 `frontend/src/manifest.json` 中 `mp-weixin.appid` 一致；生产环境关闭 `LINZHOUJI_DEV_LOGIN`
 
+### 头像上传真机失败排查
+
+现象：开发者工具正常，真机点头像保存提示「头像上传失败，请检查连接」或「未配置 uploadFile 合法域名」，
+而普通 `wx.request` 接口照常工作。
+
+- request 与 uploadFile 合法域名是**两份独立名单**，只配 request 域名时上传请求在客户端即被拦截，
+  不会产生 HTTP 状态码（服务器日志也看不到这次请求）
+- 处理：小程序管理后台 → 开发管理 → 开发设置 → 服务器域名，给 **uploadFile 合法域名**
+  （及 downloadFile 合法域名，头像回显用）补上 `https://mingli.bond`，每月可修改 50 次
+- 前端会把 fail 回调的 `errMsg` 打到 console（真机调试/vConsole 可见），
+  `url not in domain list` 即域名名单问题，`timeout` 为网络超时
+- 若客户端返回了 HTTP 状态码（如 413），则是 nginx `client_max_body_size` 或应用层 2 MiB 限制，
+  与域名名单无关
+
 ## 7. 正式上线切换点（测试期不做）
 
 独立域名（如 linzhouji.example.com）+ 独立证书；H5 与 API 拆分静态容器；
