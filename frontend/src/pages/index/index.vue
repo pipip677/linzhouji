@@ -85,10 +85,10 @@
           >
             <text class="tool-title">{{ m.name }}</text>
             <text class="tool-description">
-              {{ m.enabled ? '和好友一起玩' : '敬请期待' }}
+              {{ m.enabled ? (m.id === 'wheel' ? '转一下，选今天吃什么' : '和好友一起玩') : '敬请期待' }}
             </text>
             <text class="tool-link">
-              {{ m.enabled ? '去开局 ↗' : '即将开放' }}
+              {{ m.enabled ? (m.id === 'wheel' ? '去转盘 ↗' : '去开局 ↗') : '即将开放' }}
             </text>
           </UiCard>
         </view>
@@ -134,6 +134,7 @@ const otherModules = computed(() =>
 const MODULE_ENTRY: Record<string, string> = {
   drink: '/pages/room/join',
   mahjong: '/pages/mahjong/index',
+  wheel: '/modules/wheel/pages/index',
 }
 
 async function loadModules() {

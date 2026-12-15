@@ -45,6 +45,12 @@
       "style": {
         "navigationBarTitleText": "麻将结算"
       }
+    },
+    {
+      "path": "modules/wheel/pages/index",
+      "style": {
+        "navigationBarTitleText": "今天吃点甚"
+      }
     }
   ],
   "tabBar": {

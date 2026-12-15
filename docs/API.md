@@ -108,6 +108,17 @@
    - 页面通过已有游标接口读取全部流水，不能只用最近一页生成总账单
 6. 撤销为软删（`revoked/revoked_by/revoked_at`），统计自动排除，重复撤销返回 `RECORD_REVOKED`
 
+## 4A. 今天吃点甚大转盘（wheel）
+
+| 方法 | 路径 | 权限 | 请求与响应 |
+| --- | --- | --- | --- |
+| GET | `/wheel/items` | 登录用户 | 返回 `ListWheelItemsResponse`，按添加顺序排列 |
+| POST | `/wheel/items` | 登录用户 | 请求 `AddWheelItemRequest`，成功返回 201 和 `AddWheelItemResponse` |
+| DELETE | `/wheel/items/{id}` | 登录用户 | 删除本人条目，成功返回 204，条目不存在或属于其他用户时返回 404 |
+| POST | `/wheel/items/reset` | 登录用户 | 将本人清单恢复为默认项，返回 `ResetWheelItemsResponse` |
+
+身份取自 JWT。首次使用时初始化八个默认选项（羊肉面、凉皮、麻辣烫、火锅、烧烤、盖饭、饺子、炒菜），条目删完后保留空清单。每位用户最多保留 16 项，名称去掉首尾空白后须为 1–12 个 Unicode 字符，同一人清单内名称唯一。名称不合法、重名或达到上限时返回 `BAD_REQUEST`。转动时由客户端等概率选中一个格子，至少需要两个条目。
+
 ## 5. WebSocket
 
 - 握手：`wss://mingli.bond/linzhouji/ws?token=<JWT>`，nginx 需透传

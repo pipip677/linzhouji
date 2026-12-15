@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package linzhouji.v1;
+
+option go_package = "github.com/pipip677/linzhouji/gen/linzhoujiv1;linzhoujiv1";
+
+// 「今天吃点甚」大转盘模块：用户级条目清单，默认格子 + 自定义增删。
+// 随机选餐与旋转动画在客户端完成，服务端只持久化条目。
+
+message WheelItem {
+  int64 id = 1;
+  string label = 2;
+  // default=首次使用或恢复默认时加入的格子；custom=用户手动添加。
+  string source = 3;
+  int64 created_at = 10;
+}
+
+message ListWheelItemsResponse {
+  repeated WheelItem items = 1;
+}
+
+// POST /v1/wheel/items：昵称式短文本，去首尾空白后 1–12 个 Unicode 字符，同用户不可重名，最多 16 项。
+message AddWheelItemRequest {
+  string label = 1;
+}
+
+message AddWheelItemResponse {
+  WheelItem item = 1;
+}
+
+// POST /v1/wheel/items/reset：清空本人条目并重新种入默认格子。
+message ResetWheelItemsResponse {
+  repeated WheelItem items = 1;
+}
