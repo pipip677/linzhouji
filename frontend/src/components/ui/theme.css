@@ -1,20 +1,23 @@
 /* 仅新界面显式使用 ui-theme，保留麻将现有主题 */
 .ui-theme {
-  --ui-bg: #ffffff;
-  --ui-inset: #f5f7f5;
-  --ui-surface: #ffffff;
+  --ui-bg: #f4f7f3;
+  --ui-inset: rgba(229, 238, 232, 0.66);
+  --ui-surface: rgba(255, 255, 255, 0.82);
   --ui-primary: #1c5945;
   --ui-primary-dark: #143e31;
-  --ui-primary-soft: #eaf3ee;
+  --ui-primary-soft: rgba(222, 237, 226, 0.76);
   --ui-text: #1c3028;
   --ui-secondary: #6f8178;
   --ui-muted: #7c8c83;
-  --ui-border: #e6ece8;
+  --ui-border: rgba(146, 172, 156, 0.28);
+  --ui-glass-edge: rgba(255, 255, 255, 0.86);
+  --ui-glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(243, 250, 246, 0.78));
+  --ui-glass-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.96), inset 0 -1rpx 0 rgba(119, 153, 134, 0.12), 0 16rpx 46rpx rgba(33, 73, 51, 0.075);
   --ui-warm: #a97132;
-  --ui-warm-soft: #fcf3e7;
+  --ui-warm-soft: rgba(250, 239, 219, 0.8);
   --ui-danger: #c45555;
   --ui-danger-soft: #fbefed;
-  --ui-card-radius: 36rpx;
+  --ui-card-radius: 38rpx;
   color: var(--ui-text);
   font-family:
     -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',

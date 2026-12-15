@@ -40,7 +40,10 @@ function navigate(tab: 'home' | 'mine') {
 <style scoped>
 .ui-page {
   min-height: 100vh;
-  background: var(--ui-bg);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(215, 235, 220, 0.8), transparent 46%),
+    radial-gradient(ellipse at 100% 35%, rgba(245, 237, 214, 0.46), transparent 42%),
+    var(--ui-bg);
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 .ui-container {
@@ -62,10 +65,12 @@ function navigate(tab: 'home' | 'mine') {
   max-width: 496px;
   padding: 12rpx;
   transform: translateX(-50%);
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--ui-glass-edge);
   border-radius: 34rpx;
-  background: var(--ui-surface);
-  box-shadow: 0 8rpx 36rpx rgba(25, 58, 42, 0.07);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(240, 248, 243, 0.76));
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--ui-glass-shadow), 0 10rpx 38rpx rgba(25, 58, 42, 0.09);
 }
 .tab {
   display: flex;
@@ -81,13 +86,15 @@ function navigate(tab: 'home' | 'mine') {
   font-weight: 600;
   background: transparent;
   border-radius: 24rpx;
+  transition: color 180ms ease, background 180ms ease, box-shadow 180ms ease;
 }
 .tab::after {
   border: 0;
 }
 .tab.active {
   color: var(--ui-primary);
-  background: var(--ui-primary-soft);
+  background: linear-gradient(145deg, rgba(221, 239, 226, 0.94), rgba(227, 240, 231, 0.62));
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.9), 0 4rpx 12rpx rgba(31, 78, 53, 0.06);
 }
 .tab-dot {
   width: 10rpx;

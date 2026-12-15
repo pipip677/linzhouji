@@ -15,18 +15,22 @@
     </UiEmpty>
     <template v-else>
       <view v-if="featureModules.length" class="feature-picker">
-        <swiper
-          class="feature-swiper"
-          vertical
-          :circular="featureModules.length > 1"
-          :current="featureIndex"
-          previous-margin="54rpx"
-          next-margin="54rpx"
-          :duration="320"
-          @change="onFeatureChange"
+        <view
+          class="feature-stack"
+          :class="{ 'has-next': featureModules.length > 1, dragging: dragging }"
+          @touchstart="onStackTouchStart"
+          @touchmove.stop.prevent="onStackTouchMove"
+          @touchend="onStackTouchEnd"
+          @touchcancel="resetDrag"
+          @wheel.prevent="onStackWheel"
         >
-          <swiper-item v-for="(module, index) in featureModules" :key="module.id">
-            <view class="feature-slide" :class="{ active: featureIndex === index }">
+            <view
+              v-for="(module, index) in featureModules"
+              :key="module.id"
+              class="feature-stack-card"
+              :class="{ active: featureIndex === index }"
+              :style="stackStyle(index)"
+            >
               <UiFeatureCard
                 :title="module.id === 'drink' ? '喝酒记分' : '麻将记账'"
                 :eyebrow="module.id === 'drink' ? '好友相聚，轻松开局' : '好友围坐，好牌开场'"
@@ -35,6 +39,7 @@
                 :note="module.id === 'drink' ? '手动添加成员，或分享给好友加入' : '邀请好友入桌，每一笔输赢都有记录'"
                 :tone="module.id === 'drink' ? 'forest' : 'sage'"
                 :focused="featureIndex === index"
+                :preview="featureIndex !== index"
                 :disabled="!module.enabled"
                 @click="selectFeature(index, module)"
               >
@@ -54,18 +59,17 @@
                 </template>
               </UiFeatureCard>
             </view>
-          </swiper-item>
-        </swiper>
+        </view>
         <view v-if="featureModules.length > 1" class="feature-navigation">
           <button
             v-for="(module, index) in featureModules"
             :key="module.id"
             class="feature-choice"
             :class="{ active: featureIndex === index }"
+            :aria-label="module.name"
             @click="featureIndex = index"
           >
             <view class="feature-dot-indicator" />
-            <text>{{ module.name }}</text>
           </button>
           <text class="feature-hint">上下滑动切换</text>
         </view>
@@ -113,6 +117,11 @@ const featureModules = computed(() =>
   ['drink', 'mahjong'].flatMap((id) => modules.value.filter((module) => module.id === id)),
 )
 const featureIndex = ref(0)
+const dragging = ref(false)
+const dragOffset = ref(0)
+let touchStart: { x: number; y: number } | null = null
+let suppressClickUntil = 0
+let wheelAt = 0
 const otherModules = computed(() =>
   modules.value.filter((m) => m.id !== 'drink' && m.id !== 'mahjong'),
 )
@@ -149,14 +158,77 @@ async function openModule(m: ModuleInfo) {
   }
 }
 function selectFeature(index: number, module: ModuleInfo) {
+  if (Date.now() < suppressClickUntil) return
   if (featureIndex.value !== index) {
     featureIndex.value = index
     return
   }
   void openModule(module)
 }
-function onFeatureChange(event: { detail: { current: number } }) {
-  featureIndex.value = event.detail.current
+function stackStyle(index: number) {
+  const count = featureModules.value.length
+  const depth = (index - featureIndex.value + count) % count
+  if (depth === 0) {
+    return {
+      zIndex: count + 1,
+      opacity: 1,
+      transform: `translateY(${dragOffset.value}px) scale(1)`,
+    }
+  }
+  return {
+    zIndex: count - depth,
+    opacity: Math.max(0.6, 0.9 - (depth - 1) * 0.12),
+  }
+}
+
+function changeFeature(direction: number) {
+  const count = featureModules.value.length
+  if (count < 2) return
+  featureIndex.value = (featureIndex.value + direction + count) % count
+}
+
+type StackTouch = { clientX: number; clientY: number }
+function onStackTouchStart(event: Event) {
+  const touch = (event as unknown as { touches?: StackTouch[] }).touches?.[0]
+  if (!touch || featureModules.value.length < 2) return
+  touchStart = { x: touch.clientX, y: touch.clientY }
+  dragging.value = true
+}
+
+function onStackTouchMove(event: Event) {
+  const touch = (event as unknown as { touches?: StackTouch[] }).touches?.[0]
+  if (!touchStart || !touch) return
+  // 随手指轻移当前卡片，保留后面一张的露出部分。
+  const delta = touch.clientY - touchStart.y
+  dragOffset.value = Math.max(-48, Math.min(48, delta * 0.3))
+}
+
+function onStackTouchEnd(event: Event) {
+  const touch = (event as unknown as { changedTouches?: StackTouch[] }).changedTouches?.[0]
+  if (touchStart && touch) {
+    const x = touch.clientX - touchStart.x
+    const y = touch.clientY - touchStart.y
+    if (Math.max(Math.abs(x), Math.abs(y)) >= 40) {
+      const delta = Math.abs(y) >= Math.abs(x) ? y : x
+      changeFeature(delta < 0 ? 1 : -1)
+      // 拖动后微信/H5 可能补发 click，不能误进入房间。
+      suppressClickUntil = Date.now() + 450
+    }
+  }
+  resetDrag()
+}
+
+function resetDrag() {
+  touchStart = null
+  dragging.value = false
+  dragOffset.value = 0
+}
+
+function onStackWheel(event: Event) {
+  const delta = (event as WheelEvent).deltaY
+  if (Math.abs(delta) < 8 || Date.now() - wheelAt < 450) return
+  wheelAt = Date.now()
+  changeFeature(delta > 0 ? 1 : -1)
 }
 onShow(() => {
   uni.hideTabBar({ animation: false })
@@ -181,7 +253,9 @@ onShow(() => {
   height: 62rpx;
   color: #fff;
   font-size: 34rpx;
-  background: var(--ui-primary);
+  background: linear-gradient(145deg, #528b6a, #1c5945);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.42), 0 6rpx 16rpx rgba(32, 81, 50, 0.1);
   border-radius: 22rpx;
 }
 .intro {
@@ -207,20 +281,25 @@ onShow(() => {
   font-size: 26rpx;
   line-height: 1.7;
 }
-.feature-swiper {
-  height: 640rpx;
-  margin: 0 -20rpx;
+.feature-stack {
+  position: relative;
+  display: grid;
+  padding: 8rpx 0 30rpx;
+  touch-action: none;
 }
-.feature-slide {
-  height: 100%;
-  padding: 12rpx 20rpx 28rpx;
-  opacity: 0.42;
-  transform: scale(0.94);
-  transition: opacity 180ms ease, transform 180ms ease;
+.feature-stack.has-next {
+  padding-top: 104rpx;
 }
-.feature-slide.active {
-  opacity: 1;
-  transform: scale(1);
+.feature-stack-card {
+  position: relative;
+  grid-area: 1 / 1;
+  min-width: 0;
+  transform: translate(10rpx, -84rpx) rotate(1deg) scale(0.94);
+  transform-origin: top center;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
+}
+.dragging .feature-stack-card.active {
+  transition: none;
 }
 .feature-navigation {
   display: flex;
@@ -233,9 +312,11 @@ onShow(() => {
 .feature-choice {
   display: flex;
   align-items: center;
-  gap: 10rpx;
   margin: 0;
-  padding: 8rpx 0;
+  padding: 12rpx 8rpx;
+  min-width: 44rpx;
+  min-height: 44rpx;
+  justify-content: center;
   background: transparent;
   color: var(--ui-muted);
   font-size: 24rpx;
@@ -248,7 +329,9 @@ onShow(() => {
   height: 10rpx;
   border-radius: 50%;
   background: currentColor;
+  transition: width 240ms ease;
 }
+.active .feature-dot-indicator { width: 26rpx; border-radius: 10rpx; }
 .feature-hint { color: var(--ui-muted); font-size: 22rpx; }
 .glass-art {
   position: relative;

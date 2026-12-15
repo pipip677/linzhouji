@@ -589,7 +589,9 @@ onShow(async () => {
   padding: 8rpx;
   margin-bottom: 24rpx;
   border-radius: 24rpx;
-  background: #e9eeeb;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.76), rgba(222, 234, 226, 0.72));
+  border: 1px solid var(--ui-glass-edge);
+  box-shadow: inset 0 2rpx 0 #fff;
 }
 .category {
   display: flex;
@@ -605,7 +607,7 @@ onShow(async () => {
 }
 .category.active {
   color: var(--ui-primary);
-  background: #fff;
+  background: var(--ui-glass-fill);
   font-weight: 600;
   box-shadow: 0 3rpx 10rpx rgba(25, 58, 42, 0.04);
 }
