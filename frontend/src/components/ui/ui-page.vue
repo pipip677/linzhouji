@@ -22,11 +22,16 @@
   </view>
 </template>
 <script setup lang="ts">
+import { onMounted } from 'vue'
+
 const props = withDefaults(defineProps<{ activeTab?: 'home' | 'mine' }>(), {})
+onMounted(() => {
+  // 使用原生标签页路由保留页面状态，底栏继续沿用公共组件外观。
+  if (props.activeTab) uni.hideTabBar({ animation: false })
+})
 function navigate(tab: 'home' | 'mine') {
   if (tab === props.activeTab) return
-  if (tab === 'home') uni.reLaunch({ url: '/pages/index/index' })
-  else uni.navigateTo({ url: '/pages/mine/index' })
+  uni.switchTab({ url: tab === 'home' ? '/pages/index/index' : '/pages/mine/index' })
 }
 </script>
 <style>

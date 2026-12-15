@@ -31,6 +31,10 @@ export interface RoomSettings {
   title: string
 }
 
+export type RoomSettingsPatch = Partial<
+  Pick<RoomSettings, 'bottleSize' | 'unitName' | 'allowDebt' | 'title'>
+>
+
 export interface RoomLocation {
   name: string
   address: string

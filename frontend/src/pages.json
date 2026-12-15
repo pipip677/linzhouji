@@ -47,6 +47,16 @@
       }
     }
   ],
+  "tabBar": {
+    "color": "#6b7e73",
+    "selectedColor": "#24634c",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/mine/index", "text": "我的" }
+    ]
+  },
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "麟州集",

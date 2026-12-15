@@ -69,6 +69,19 @@ message RoomSettings {
   string title = 5;         // 房间标题
 }
 
+// 修改进行中的酒局；省略的字段保持不变，初始余额只在开房时设置。
+message RoomSettingsPatch {
+  optional int32 bottle_size = 1; // 1–1000
+  optional string unit_name = 2;  // 去空白后 1–4 个字符
+  optional bool allow_debt = 3;
+  optional string title = 4;      // 最多 40 个字符，空字符串恢复默认标题
+}
+
+// PUT /rooms/{code}/settings，返回 RoomSnapshot；微信 request 支持的方法。
+message UpdateSettingsRequest {
+  RoomSettingsPatch settings = 1;
+}
+
 message CreateRoomRequest {
   RoomSettings settings = 1;
   RoomLocation location = 2;
