@@ -130,6 +130,90 @@ func TestProfile_PersistentAvatar(t *testing.T) {
 	}
 }
 
+// TestProfileCompleted 测试目的：锁定资料完善度的唯一判定规则
+// 基本验证逻辑：头像与自定义昵称缺一不可，系统默认昵称「成员」不算用户资料
+func TestProfileCompleted(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		nickname string
+		avatar   string
+		want     bool
+	}{
+		{"全新微信用户", "成员", "", false},
+		{"只有自定义昵称", "神木好友", "", false},
+		{"只有头像", "成员", "https://example.com/a.png", false},
+		{"昵称头像齐全", "神木好友", "https://example.com/a.png", true},
+		{"自定义昵称撞默认值", "成员", "https://example.com/a.png", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := profileCompleted(tc.nickname, tc.avatar); got != tc.want {
+				t.Fatalf("profileCompleted(%q, %q) = %v，want %v", tc.nickname, tc.avatar, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestProfile_CompletionFlag 测试目的：验证 profileCompleted 派生标记随资料完善状态翻转并随 JSON 下发
+// 基本验证逻辑：新用户默认未完善，补齐头像与自定义昵称后为 true，清除头像或临时账号均回落 false
+func TestProfile_CompletionFlag(t *testing.T) {
+	ctx := context.Background()
+	mux, svc := profileMux(t)
+
+	login, err := svc.LoginByCode(ctx, "completion-code", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if login.User.ProfileCompleted {
+		t.Fatal("微信新用户只有默认昵称，不应判定为资料已完善")
+	}
+
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, image.NewNRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, avatarRequest(t, pngData.Bytes(), login.Token))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("上传失败 %d: %s", rec.Code, rec.Body.String())
+	}
+	var uploaded struct {
+		AvatarURL string `json:"avatarUrl"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &uploaded); err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := json.Marshal(map[string]any{"nickname": "神木好友", "avatarUrl": uploaded.AvatarURL})
+	req := httptest.NewRequest(http.MethodPut, "/v1/me", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+login.Token)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("资料保存失败: %s", rec.Body.String())
+	}
+	var saved struct {
+		ProfileCompleted bool   `json:"profileCompleted"`
+		Nickname         string `json:"nickname"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &saved); err != nil {
+		t.Fatal(err)
+	}
+	if !saved.ProfileCompleted || saved.Nickname != "神木好友" {
+		t.Fatalf("资料完善标记错误: %+v", saved)
+	}
+
+	empty := ""
+	user, err := svc.UpdateProfile(ctx, login.User.ID, "神木好友", &empty)
+	if err != nil || user.ProfileCompleted {
+		t.Fatalf("清除头像后应回落未完善: %+v %v", user, err)
+	}
+
+	temp, err := svc.DevLogin(ctx, "临时来客")
+	if err != nil || temp.User.ProfileCompleted {
+		t.Fatalf("H5 临时账号有昵称无头像，不应判定已完善: %+v %v", temp, err)
+	}
+}
+
 // TestProfile_RejectInvalidAndForeignData 测试目的：验证上传和资料修改受身份、图片格式、大小与所有权约束
 // 基本验证逻辑：逐个发送非法请求并确认原用户资料没有被改写
 func TestProfile_RejectInvalidAndForeignData(t *testing.T) {

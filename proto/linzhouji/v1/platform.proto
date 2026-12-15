@@ -27,6 +27,9 @@ message User {
   int64 id = 1;
   string nickname = 2;
   string avatar_url = 3;
+  // 资料是否已完善：已上传头像且昵称为用户自定义值（非系统默认「成员」）。
+  // 前端在进入小程序时据此判断是否弹出资料补全引导，纯派生字段、不入库。
+  bool profile_completed = 4;
   // openid 不下发给客户端，服务端内部使用。
   int64 created_at = 10;
 }

@@ -8,8 +8,10 @@ type User struct {
 	OpenID    string `json:"-"` // 内部字段不下发客户端
 	Nickname  string `json:"nickname"`
 	AvatarURL string `json:"avatarUrl"`
-	IsTemp    bool   `json:"-"` // H5 临时账号，不可当房主
-	CreatedAt int64  `json:"createdAt"`
+	// ProfileCompleted 是派生字段、不入库：有自定义头像且昵称非系统默认值。
+	ProfileCompleted bool  `json:"profileCompleted"`
+	IsTemp           bool  `json:"-"` // H5 临时账号，不可当房主
+	CreatedAt        int64 `json:"createdAt"`
 }
 
 func formatUserID(id int64) string {

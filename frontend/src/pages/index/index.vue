@@ -94,6 +94,8 @@
         </view>
       </template>
     </template>
+    <!-- 微信已下线静默授权头像昵称，未完善资料时进入小程序即引导填写一次 -->
+    <ProfileSheet v-if="editingProfile" @close="editingProfile = false" @saved="editingProfile = false" />
   </UiPage>
 </template>
 
@@ -105,6 +107,7 @@ import UiCard from '@/components/ui/ui-card.vue'
 import UiButton from '@/components/ui/ui-button.vue'
 import UiFeatureCard from '@/components/ui/ui-feature-card.vue'
 import UiEmpty from '@/components/ui/ui-empty.vue'
+import ProfileSheet from '@/modules/auth/components/profile-sheet.vue'
 import { http } from '@/api/request'
 import { useAuth } from '@/store/auth'
 import type { ModuleInfo } from '@/types/api'
@@ -112,7 +115,10 @@ import type { ModuleInfo } from '@/types/api'
 const modules = ref<ModuleInfo[]>([])
 const loading = ref(true)
 const loadError = ref('')
-const { ensureLogin } = useAuth()
+const editingProfile = ref(false)
+const { ensureLogin, state: authState } = useAuth()
+// 每次冷启动只自动引导一次；用户关掉弹层后本次运行不再打扰，仍可去「我的」页补资料。
+let profilePromptChecked = false
 const featureModules = computed(() =>
   ['drink', 'mahjong'].flatMap((id) => modules.value.filter((module) => module.id === id)),
 )
@@ -230,9 +236,25 @@ function onStackWheel(event: Event) {
   wheelAt = Date.now()
   changeFeature(delta > 0 ? 1 : -1)
 }
+// 微信 2022 年后不再允许静默获取头像昵称，只能用 chooseAvatar + nickname 输入框，
+// 因此「进入即获取」落地为：静默 wx.login 建号后，资料未完善则自动弹出补全弹层。
+async function promptProfileIfIncomplete() {
+  if (profilePromptChecked) return
+  profilePromptChecked = true
+  try {
+    await ensureLogin()
+    if (authState.user && !authState.user.profileCompleted) {
+      editingProfile.value = true
+    }
+  } catch {
+    // 网络异常时不阻断首页浏览，用户可在「我的」页手动登录补资料
+  }
+}
+
 onShow(() => {
   uni.hideTabBar({ animation: false })
   if (!modules.value.length) void loadModules()
+  void promptProfileIfIncomplete()
 })
 </script>
 
