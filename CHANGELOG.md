@@ -2,6 +2,7 @@
 
 项目变更记录已按日期拆分到 [`changelog/`](changelog/) 目录。
 
+- [2026-12-15 首页叠层卡片修正](changelog/2026-12-15-home-stacked-cards.md)
 - [2026-12-15 房间设置、首页滚轮与标签页切换](changelog/2026-12-15-room-settings-carousel.md)
 - [2026-12-14 微信登录与用户资料](changelog/2026-12-14-wechat-login.md)
 - [历史变更](changelog/CHANGELOG.md)
