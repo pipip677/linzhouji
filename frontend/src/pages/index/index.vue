@@ -33,12 +33,13 @@
             >
               <UiFeatureCard
                 :title="module.id === 'drink' ? '喝酒记分' : '麻将记账'"
-                :eyebrow="featureIndex !== index ? `下一张 · ${module.name}` : module.id === 'drink' ? '好友相聚，轻松开局' : '好友围坐，好牌开场'"
+                :eyebrow="module.id === 'drink' ? '好友相聚，轻松开局' : '好友围坐，好牌开场'"
                 :description="module.id === 'drink' ? '每个人的酒账，一眼就明白。' : '输赢记得清，打牌更尽兴。'"
                 :action-text="module.id === 'drink' ? '开一场酒局' : '开一桌麻将'"
                 :note="module.id === 'drink' ? '手动添加成员，或分享给好友加入' : '邀请好友入桌，每一笔输赢都有记录'"
                 :tone="module.id === 'drink' ? 'forest' : 'sage'"
                 :focused="featureIndex === index"
+                :preview="featureIndex !== index"
                 :disabled="!module.enabled"
                 @click="selectFeature(index, module)"
               >
@@ -65,12 +66,12 @@
             :key="module.id"
             class="feature-choice"
             :class="{ active: featureIndex === index }"
+            :aria-label="module.name"
             @click="featureIndex = index"
           >
             <view class="feature-dot-indicator" />
-            <text>{{ module.name }}</text>
           </button>
-          <text class="feature-hint">滑动或轻点后面的卡片</text>
+          <text class="feature-hint">上下滑动切换</text>
         </view>
       </view>
       <template v-if="otherModules.length">
@@ -285,13 +286,13 @@ onShow(() => {
   touch-action: none;
 }
 .feature-stack.has-next {
-  padding-top: 92rpx;
+  padding-top: 104rpx;
 }
 .feature-stack-card {
   position: relative;
   grid-area: 1 / 1;
   min-width: 0;
-  transform: translateY(-76rpx) scale(0.945);
+  transform: translate(10rpx, -84rpx) rotate(1deg) scale(0.94);
   transform-origin: top center;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
 }
@@ -309,9 +310,11 @@ onShow(() => {
 .feature-choice {
   display: flex;
   align-items: center;
-  gap: 10rpx;
   margin: 0;
-  padding: 8rpx 0;
+  padding: 12rpx 8rpx;
+  min-width: 44rpx;
+  min-height: 44rpx;
+  justify-content: center;
   background: transparent;
   color: var(--ui-muted);
   font-size: 24rpx;
@@ -324,7 +327,9 @@ onShow(() => {
   height: 10rpx;
   border-radius: 50%;
   background: currentColor;
+  transition: width 240ms ease;
 }
+.active .feature-dot-indicator { width: 26rpx; border-radius: 10rpx; }
 .feature-hint { color: var(--ui-muted); font-size: 22rpx; }
 .glass-art {
   position: relative;

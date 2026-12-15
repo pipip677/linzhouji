@@ -1,5 +1,6 @@
 <template>
-  <view class="feature-card" :class="[tone, { disabled, 'is-focused': focused }]" @click="select">
+  <view class="feature-card" :class="[tone, { disabled, 'is-focused': focused, 'is-preview': preview }]" @click="select">
+    <view v-if="preview" class="feature-grip" aria-hidden="true" />
     <view class="feature-top">
       <view class="feature-eyebrow">
         <view class="feature-dot" />
@@ -33,6 +34,7 @@ const props = withDefaults(
     tone?: 'forest' | 'sage'
     disabled?: boolean
     focused?: boolean
+    preview?: boolean
   }>(),
   { tone: 'forest', disabled: false },
 )
@@ -66,6 +68,43 @@ function select() {
 .feature-card.is-focused {
   box-shadow: 0 18rpx 36rpx rgba(20, 62, 49, 0.2);
   border-color: rgba(36, 99, 76, 0.18);
+}
+.feature-card.sage.is-preview {
+  background: #dce8d4;
+  border-color: #bdcfb2;
+}
+.feature-card.forest.is-preview {
+  background: #426d58;
+  border-color: #6d927a;
+}
+.is-preview .feature-top,
+.is-preview .feature-main,
+.is-preview .feature-action,
+.is-preview .feature-note {
+  visibility: hidden;
+}
+.feature-grip {
+  position: absolute;
+  top: 22rpx;
+  left: 50%;
+  width: 56rpx;
+  height: 6rpx;
+  transform: translateX(-50%);
+  border-radius: 8rpx;
+  background: rgba(31, 77, 52, 0.26);
+}
+.feature-grip::after {
+  position: absolute;
+  top: 12rpx;
+  left: 8rpx;
+  right: 8rpx;
+  height: 5rpx;
+  border-radius: 8rpx;
+  background: inherit;
+  content: '';
+}
+.forest .feature-grip {
+  background: rgba(237, 247, 224, 0.5);
 }
 .feature-top,
 .feature-action {
