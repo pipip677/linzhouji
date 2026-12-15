@@ -28,6 +28,13 @@ const currentUserKey ctxKey = "auth.current_user"
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/wx-login", s.handleWxLogin())
 	mux.Handle("POST /v1/auth/dev-login", s.handleDevLogin())
+	mux.Handle("GET /v1/avatars/{filename}", s.handleAvatar())
+}
+
+// RegisterProfileRoutes 由统一入口挂在鉴权中间件之后。
+func (s *Server) RegisterProfileRoutes(mux *http.ServeMux) {
+	mux.Handle("PUT /v1/me", s.handleUpdateProfile())
+	mux.Handle("POST /v1/me/avatar", s.handleUploadAvatar())
 }
 
 type wxLoginRequest struct {
@@ -57,14 +64,70 @@ func (s *Server) handleWxLogin() http.Handler {
 				apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: err.Error()})
 				return
 			}
-			// 微信侧失败（code 失效/配置错误等）对客户端返回 401 语义。
-			apperr.Write(w, &apperr.Error{
-				Code: "WX_LOGIN_FAILED",
-				Message: apperr.ErrWxLoginFailed.Message + "：" + err.Error(),
-			})
+			// 只下发已分类错误，避免网络错误中的凭证 URL 泄露。
+			apperr.Write(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
+	})
+}
+
+func (s *Server) handleUpdateProfile() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var in struct {
+			Nickname  string  `json:"nickname"`
+			AvatarURL *string `json:"avatarUrl"`
+		}
+		if err := decodeBody(w, req, &in); err != nil {
+			apperr.Write(w, apperr.ErrBadRequest)
+			return
+		}
+		user, err := s.svc.UpdateProfile(req.Context(), MustCurrentUser(req.Context()).ID, in.Nickname, in.AvatarURL)
+		if err != nil {
+			apperr.Write(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, user)
+	})
+}
+
+func (s *Server) handleUploadAvatar() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		req.Body = http.MaxBytesReader(w, req.Body, MaxAvatarBytes+(64<<10))
+		if err := req.ParseMultipartForm(MaxAvatarBytes + (64 << 10)); err != nil {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "请上传不超过 2 MiB 的头像文件"})
+			return
+		}
+		defer req.MultipartForm.RemoveAll()
+		file, _, err := req.FormFile("file")
+		if err != nil {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "缺少 file 头像文件"})
+			return
+		}
+		defer file.Close()
+		avatarURL, err := s.svc.UploadAvatar(req.Context(), MustCurrentUser(req.Context()).ID, file)
+		if err != nil {
+			apperr.Write(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"avatarUrl": avatarURL})
+	})
+}
+
+func (s *Server) handleAvatar() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if s.svc.avatars == nil {
+			apperr.Write(w, apperr.ErrNotFound)
+			return
+		}
+		path, ok := s.svc.avatars.Path(req.PathValue("filename"))
+		if !ok {
+			apperr.Write(w, apperr.ErrNotFound)
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		http.ServeFile(w, req, path)
 	})
 }
 

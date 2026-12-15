@@ -10,11 +10,12 @@ import (
 // Service 鉴权用例层：编排微信 client、store 与 JWT，
 // 入参出参都是普通结构体，不出现 HTTP 类型，可脱离网络单测。
 type Service struct {
-	store     *Store
-	wx        WxClient
-	secret    string
-	ttl       time.Duration
-	devLogin  bool
+	store    *Store
+	wx       WxClient
+	secret   string
+	ttl      time.Duration
+	devLogin bool
+	avatars  *AvatarStore
 }
 
 func NewService(store *Store, wx WxClient, secret string, ttl time.Duration, devLogin bool) *Service {
@@ -36,11 +37,18 @@ func (s *Service) LoginByCode(ctx context.Context, code, nickname, avatarURL str
 	if code == "" {
 		return LoginResult{}, ErrEmptyCode
 	}
+	nickname = strings.TrimSpace(nickname)
+	if nickname != "" {
+		if err := validateNickname(nickname); err != nil {
+			return LoginResult{}, err
+		}
+	}
 	session, err := s.wx.Code2Session(ctx, code)
 	if err != nil {
 		return LoginResult{}, err
 	}
-	user, isNew, err := s.store.UpsertByOpenID(ctx, session.OpenID, nickname, avatarURL)
+	// 旧 avatarUrl 字段仅保留协议兼容；临时路径不能写入用户表。
+	user, isNew, err := s.store.UpsertByOpenID(ctx, session.OpenID, nickname, "")
 	if err != nil {
 		return LoginResult{}, err
 	}

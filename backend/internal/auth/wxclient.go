@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/pipip677/linzhouji/internal/apperr"
 )
 
 // WxSession 微信 code2session 返回的有效字段。
@@ -48,6 +50,9 @@ type wxResponse struct {
 }
 
 func (c *HTTPWxClient) Code2Session(ctx context.Context, code string) (WxSession, error) {
+	if c.appID == "" || c.appSecret == "" {
+		return WxSession{}, &apperr.Error{Code: "WX_LOGIN_FAILED", Message: "微信登录暂未配置，请联系管理员"}
+	}
 	q := url.Values{}
 	q.Set("appid", c.appID)
 	q.Set("secret", c.appSecret)
@@ -60,19 +65,22 @@ func (c *HTTPWxClient) Code2Session(ctx context.Context, code string) (WxSession
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return WxSession{}, fmt.Errorf("请求微信 code2session: %w", err)
+		return WxSession{}, &apperr.Error{Code: "WX_LOGIN_FAILED", Message: "微信登录服务暂不可用，请重试"}
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return WxSession{}, apperr.ErrWxLoginFailed
+	}
 
 	var out wxResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return WxSession{}, fmt.Errorf("解析微信响应: %w", err)
+		return WxSession{}, apperr.ErrWxLoginFailed
 	}
 	if out.ErrCode != 0 {
-		return WxSession{}, fmt.Errorf("微信 code2session 失败: code=%d msg=%s", out.ErrCode, out.ErrMsg)
+		return WxSession{}, &apperr.Error{Code: "WX_LOGIN_FAILED", Message: fmt.Sprintf("微信登录失败（%d），请重试或联系管理员", out.ErrCode)}
 	}
 	if out.OpenID == "" {
-		return WxSession{}, fmt.Errorf("微信响应缺少 openid")
+		return WxSession{}, apperr.ErrWxLoginFailed
 	}
 	return WxSession{OpenID: out.OpenID, UnionID: out.UnionID, SessionKey: out.SessionKey}, nil
 }

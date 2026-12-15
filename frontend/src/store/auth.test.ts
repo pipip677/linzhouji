@@ -4,12 +4,14 @@ const mocks = vi.hoisted(() => ({
   fetchMe: vi.fn(),
   devLogin: vi.fn(),
   wxLogin: vi.fn(),
+  persistProfile: vi.fn(),
 }))
 vi.mock('@/api/request', () => ({ getToken: mocks.getToken }))
 vi.mock('@/modules/auth/api', () => ({
   fetchMe: mocks.fetchMe,
   devLogin: mocks.devLogin,
   wxLogin: mocks.wxLogin,
+  persistProfile: mocks.persistProfile,
 }))
 beforeEach(() => {
   vi.resetModules()
@@ -50,5 +52,19 @@ describe('恢复历史房间的登录身份', () => {
     const { useAuth } = await import('./auth')
     await expect(useAuth().ensureLogin()).rejects.toThrow('网络失败')
     expect(mocks.devLogin).not.toHaveBeenCalled()
+  })
+  it('保存失败保留原资料，重试成功后更新同一用户', async () => {
+    const original = { id: 42, nickname: '原用户', avatarUrl: 'https://example.com/old.png', createdAt: 1 }
+    const updated = { ...original, nickname: '新昵称', avatarUrl: 'https://example.com/new.png' }
+    mocks.fetchMe.mockResolvedValue(original)
+    mocks.persistProfile.mockRejectedValueOnce(new Error('头像上传失败')).mockResolvedValueOnce(updated)
+    const auth = (await import('./auth')).useAuth()
+    await expect(auth.updateProfile('新昵称', 'wxfile://temp')).rejects.toThrow('头像上传失败')
+    expect(auth.state.user).toEqual(original)
+    expect(await auth.updateProfile('新昵称', 'wxfile://temp')).toEqual(updated)
+    expect(auth.state.user?.id).toBe(42)
+    expect(mocks.fetchMe).toHaveBeenCalledTimes(1)
+    expect(mocks.devLogin).not.toHaveBeenCalled()
+    expect(mocks.wxLogin).not.toHaveBeenCalled()
   })
 })

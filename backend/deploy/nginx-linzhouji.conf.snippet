@@ -16,6 +16,7 @@ location /linzhouji/ws {
 
 # HTTP API
 location /linzhouji/api/ {
+    client_max_body_size 3m; # 头像文件上限 2 MiB，预留 multipart 开销
     proxy_pass http://linzhouji-api:8090/;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;

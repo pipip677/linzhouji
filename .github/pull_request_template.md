@@ -30,7 +30,7 @@ CI 全绿、分支跟上最新 main、自查清单全部勾选后才可合并。
 
 ## 自查
 
-- [ ] `CHANGELOG.md` 已记录本轮最终改动、部署影响与验证结果
+- [ ] `changelog/` 日期记录与 `CHANGELOG.md` 索引已记录本轮最终改动、部署影响与验证结果
 
 - [ ] 后端模块遵守 WORKFLOW 第 4 节分层（domain/service/server/store/module 不串层，
       service 不依赖 net/http，server 不写 SQL），未新增 cmd 入口

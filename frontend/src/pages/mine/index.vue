@@ -13,13 +13,14 @@
         </text>
         <text class="profile-sub">房间和酒账，随时回来查看。</text>
       </view>
+      <UiButton v-if="isLoggedIn" variant="ghost" size="small" :block="false" @click="editingProfile = true">编辑资料</UiButton>
     </view>
     <UiCard v-if="!isLoggedIn">
       <UiEmpty
         title="把相聚的记录留在这里"
         description="登录后，查看你参与过的酒局和牌局。"
       >
-        <UiButton @click="login">登录麟州集</UiButton>
+        <UiButton @click="editingProfile = true">登录麟州集</UiButton>
       </UiEmpty>
     </UiCard>
     <template v-else>
@@ -190,6 +191,7 @@
         @ended="roomEnded"
       />
     </template>
+    <ProfileSheet v-if="editingProfile" @close="editingProfile = false" @saved="profileSaved" />
   </UiPage>
 </template>
 <script setup lang="ts">
@@ -201,6 +203,7 @@ import UiInput from '@/components/ui/ui-input.vue'
 import UiBadge from '@/components/ui/ui-badge.vue'
 import UiAvatar from '@/components/ui/ui-avatar.vue'
 import UiEmpty from '@/components/ui/ui-empty.vue'
+import ProfileSheet from '@/modules/auth/components/profile-sheet.vue'
 
 import { onShow } from '@dcloudio/uni-app'
 import EndRoomSheet from '@/modules/room/components/end-room-sheet.vue'
@@ -244,6 +247,7 @@ interface MahjongHistorySource {
 }
 
 const rooms = ref<HistoryRoom[]>([])
+const editingProfile = ref(false)
 const statusFilter = ref<RoomStatusFilter>('all')
 const endingRoom = ref<HistoryRoom | null>(null)
 const restartingCode = ref('')
@@ -464,13 +468,9 @@ function openRoom(room: HistoryRoom) {
   uni.navigateTo({ url: `/pages/mahjong/index?room=${room.code}` })
 }
 
-async function login() {
-  try {
-    await ensureLogin()
-    await load()
-  } catch (e) {
-    uni.showToast({ icon: 'none', title: (e as Error).message })
-  }
+async function profileSaved() {
+  editingProfile.value = false
+  await load()
 }
 
 onShow(async () => {
