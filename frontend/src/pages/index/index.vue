@@ -177,7 +177,6 @@ function stackStyle(index: number) {
   return {
     zIndex: count - depth,
     opacity: Math.max(0.6, 0.9 - (depth - 1) * 0.12),
-    transform: `translateY(${-76 * depth}rpx) scale(${1 - depth * 0.055})`,
   }
 }
 
@@ -292,6 +291,7 @@ onShow(() => {
   position: relative;
   grid-area: 1 / 1;
   min-width: 0;
+  transform: translateY(-76rpx) scale(0.945);
   transform-origin: top center;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
 }
