@@ -14,56 +14,61 @@
       <UiButton @click="loadModules">重新加载</UiButton>
     </UiEmpty>
     <template v-else>
-      <view class="feature-list">
-        <UiFeatureCard
-          v-if="drinkModule"
-          title="喝酒记分"
-          eyebrow="好友相聚，轻松开局"
-          description="每个人的酒账，一眼就明白。"
-          action-text="开一场酒局"
-          note="手动添加成员，或分享给好友加入"
-          :disabled="!drinkModule.enabled"
-          @click="openModule(drinkModule)"
+      <view v-if="featureModules.length" class="feature-picker">
+        <swiper
+          class="feature-swiper"
+          vertical
+          :circular="featureModules.length > 1"
+          :current="featureIndex"
+          previous-margin="54rpx"
+          next-margin="54rpx"
+          :duration="320"
+          @change="onFeatureChange"
         >
-          <template #art>
-            <view class="glass-art">
-              <view class="glass">
-                <view class="glass-liquid" />
-                <view class="glass-line" />
-              </view>
-              <view class="glass-stem" />
-              <view class="glass-foot" />
-              <view class="glass-spark">＋</view>
+          <swiper-item v-for="(module, index) in featureModules" :key="module.id">
+            <view class="feature-slide" :class="{ active: featureIndex === index }">
+              <UiFeatureCard
+                :title="module.id === 'drink' ? '喝酒记分' : '麻将记账'"
+                :eyebrow="module.id === 'drink' ? '好友相聚，轻松开局' : '好友围坐，好牌开场'"
+                :description="module.id === 'drink' ? '每个人的酒账，一眼就明白。' : '输赢记得清，打牌更尽兴。'"
+                :action-text="module.id === 'drink' ? '开一场酒局' : '开一桌麻将'"
+                :note="module.id === 'drink' ? '手动添加成员，或分享给好友加入' : '邀请好友入桌，每一笔输赢都有记录'"
+                :tone="module.id === 'drink' ? 'forest' : 'sage'"
+                :focused="featureIndex === index"
+                :disabled="!module.enabled"
+                @click="selectFeature(index, module)"
+              >
+                <template #art>
+                  <view v-if="module.id === 'drink'" class="glass-art">
+                    <view class="glass"><view class="glass-liquid" /><view class="glass-line" /></view>
+                    <view class="glass-stem" /><view class="glass-foot" /><view class="glass-spark">＋</view>
+                  </view>
+                  <view v-else class="mahjong-art">
+                    <view class="tile-back" />
+                    <view class="tile-front">
+                      <view class="tile-line" /><text>發</text>
+                      <view class="tile-dots"><view /><view /><view /></view>
+                    </view>
+                    <view class="tile-spark">＋</view>
+                  </view>
+                </template>
+              </UiFeatureCard>
             </view>
-          </template>
-        </UiFeatureCard>
-        <UiFeatureCard
-          v-if="mahjongModule"
-          title="麻将记账"
-          eyebrow="好友围坐，好牌开场"
-          description="输赢记得清，打牌更尽兴。"
-          action-text="开一桌麻将"
-          note="邀请好友入桌，每一笔输赢都有记录"
-          tone="sage"
-          :disabled="!mahjongModule.enabled"
-          @click="openModule(mahjongModule)"
-        >
-          <template #art>
-            <view class="mahjong-art">
-              <view class="tile-back" />
-              <view class="tile-front">
-                <view class="tile-line" />
-                <text>發</text>
-                <view class="tile-dots">
-                  <view />
-                  <view />
-                  <view />
-                </view>
-              </view>
-              <view class="tile-spark">＋</view>
-            </view>
-          </template>
-        </UiFeatureCard>
+          </swiper-item>
+        </swiper>
+        <view v-if="featureModules.length > 1" class="feature-navigation">
+          <button
+            v-for="(module, index) in featureModules"
+            :key="module.id"
+            class="feature-choice"
+            :class="{ active: featureIndex === index }"
+            @click="featureIndex = index"
+          >
+            <view class="feature-dot-indicator" />
+            <text>{{ module.name }}</text>
+          </button>
+          <text class="feature-hint">上下滑动切换</text>
+        </view>
       </view>
       <template v-if="otherModules.length">
         <view class="section-head"><text>更多聚会方式</text></view>
@@ -104,10 +109,10 @@ const modules = ref<ModuleInfo[]>([])
 const loading = ref(true)
 const loadError = ref('')
 const { ensureLogin } = useAuth()
-const drinkModule = computed(() => modules.value.find((m) => m.id === 'drink'))
-const mahjongModule = computed(() =>
-  modules.value.find((m) => m.id === 'mahjong'),
+const featureModules = computed(() =>
+  ['drink', 'mahjong'].flatMap((id) => modules.value.filter((module) => module.id === id)),
 )
+const featureIndex = ref(0)
 const otherModules = computed(() =>
   modules.value.filter((m) => m.id !== 'drink' && m.id !== 'mahjong'),
 )
@@ -143,8 +148,19 @@ async function openModule(m: ModuleInfo) {
     uni.showToast({ icon: 'none', title: (e as Error).message })
   }
 }
+function selectFeature(index: number, module: ModuleInfo) {
+  if (featureIndex.value !== index) {
+    featureIndex.value = index
+    return
+  }
+  void openModule(module)
+}
+function onFeatureChange(event: { detail: { current: number } }) {
+  featureIndex.value = event.detail.current
+}
 onShow(() => {
-  void loadModules()
+  uni.hideTabBar({ animation: false })
+  if (!modules.value.length) void loadModules()
 })
 </script>
 
@@ -191,11 +207,49 @@ onShow(() => {
   font-size: 26rpx;
   line-height: 1.7;
 }
-.feature-list {
-  display: flex;
-  flex-direction: column;
-  gap: 28rpx;
+.feature-swiper {
+  height: 640rpx;
+  margin: 0 -20rpx;
 }
+.feature-slide {
+  height: 100%;
+  padding: 12rpx 20rpx 28rpx;
+  opacity: 0.42;
+  transform: scale(0.94);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.feature-slide.active {
+  opacity: 1;
+  transform: scale(1);
+}
+.feature-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20rpx;
+  margin: 4rpx 0 28rpx;
+}
+.feature-choice {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin: 0;
+  padding: 8rpx 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.feature-choice::after { border: 0; }
+.feature-choice.active { color: var(--ui-primary); font-weight: 600; }
+.feature-dot-indicator {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: currentColor;
+}
+.feature-hint { color: var(--ui-muted); font-size: 22rpx; }
 .glass-art {
   position: relative;
   width: 146rpx;

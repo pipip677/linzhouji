@@ -3,6 +3,7 @@ package platform
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -31,6 +32,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /v1/rooms/{code}/leave", s.handleLeave())
 	mux.Handle("GET /v1/rooms/{code}/qrcode", s.handleQRCode())
 	mux.Handle("PUT /v1/rooms/{code}/location", s.handleUpdateLocation())
+	mux.Handle("PUT /v1/rooms/{code}/settings", s.handleUpdateSettings())
 	mux.Handle("GET /v1/rooms/{code}/share", s.handleShare())
 }
 
@@ -146,6 +148,43 @@ func (s *Server) handleMyRooms() http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, myRoomsResponse{Rooms: rooms, NextCursor: next})
+	})
+}
+
+func (s *Server) handleUpdateSettings() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		code := NormalizeRoomCode(req.PathValue("code"))
+		if code == "" {
+			apperr.Write(w, apperr.ErrBadRequest)
+			return
+		}
+		var in struct {
+			Settings SettingsPatch `json:"settings"`
+		}
+		defer req.Body.Close()
+		dec := json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<16))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&in); err != nil {
+			apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: "请提交合法的房间设置"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			apperr.Write(w, apperr.ErrBadRequest)
+			return
+		}
+		snap, err := s.svc.UpdateSettings(req.Context(), code, auth.MustCurrentUser(req.Context()).ID, in.Settings)
+		if err != nil {
+			switch {
+			case errors.Is(err, ErrInvalidSettings):
+				apperr.Write(w, &apperr.Error{Code: "BAD_REQUEST", Message: err.Error()})
+			case errors.Is(err, ErrRoomNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrNotMember):
+				writeServiceError(w, err)
+			default:
+				apperr.Write(w, apperr.ErrInternal)
+			}
+			return
+		}
+		writeJSON(w, http.StatusOK, snap)
 	})
 }
 

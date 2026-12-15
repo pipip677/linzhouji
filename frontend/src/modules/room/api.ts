@@ -6,6 +6,7 @@ import type {
   RoomLocation,
   RoomMember,
   RoomSettings,
+  RoomSettingsPatch,
   RoomShareInfo,
   RoomSummary,
   RoomSnapshot,
@@ -44,6 +45,13 @@ export function leaveRoom(code: string): Promise<void> {
 
 export function getRoom(code: string): Promise<RoomSnapshot> {
   return http.get<RoomSnapshot>(`/rooms/${code}`)
+}
+
+export function updateRoomSettings(
+  code: string,
+  settings: RoomSettingsPatch,
+): Promise<RoomSnapshot> {
+  return http.put<RoomSnapshot>(`/rooms/${code}/settings`, { settings })
 }
 
 export function updateLocation(

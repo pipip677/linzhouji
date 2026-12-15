@@ -119,6 +119,24 @@ func (s *Store) GetRoomByIDTx(ctx context.Context, tx DBTX, id int64) (roomRow, 
 		`SELECT `+roomColumns+` FROM rooms WHERE id = ?`, id))
 }
 
+// UpdateSettingsTx 同步房间标题、设置和版本，历史流水与初始余额不在此写入。
+func (s *Store) UpdateSettingsTx(ctx context.Context, tx DBTX, roomID int64, title, settingsJSON string) error {
+	res, err := tx.ExecContext(ctx,
+		`UPDATE rooms SET title = ?, settings_json = ?, version = version + 1
+		 WHERE id = ? AND status = 'active'`, title, settingsJSON, roomID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrRoomNotFound
+	}
+	return nil
+}
+
 // UpdateLocationTx 更新房间地点并推进版本号。
 func (s *Store) UpdateLocationTx(ctx context.Context, tx DBTX, roomID int64, loc Location) error {
 	res, err := tx.ExecContext(ctx,

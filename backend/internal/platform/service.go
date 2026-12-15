@@ -228,6 +228,51 @@ func (s *Service) NextRoom(ctx context.Context, code string, actorID int64) (Sna
 	return s.CreateRoom(ctx, actorID, CreateRoomParams{PreviousRoomCode: code, ReuseGuests: true})
 }
 
+// UpdateSettings 在同一事务中鉴权、合并设置、推进版本并写审计。
+func (s *Service) UpdateSettings(ctx context.Context, code string, actorID int64, patch SettingsPatch) (Snapshot, error) {
+	var result Snapshot
+	err := s.withTx(ctx, func(tx DBTX) error {
+		row, err := s.store.GetRoomByCodeTx(ctx, tx, code)
+		if err != nil {
+			return err
+		}
+		if _, err := s.store.RequireRoleTx(ctx, tx, row.id, actorID, RoleOwner, RoleAdmin); err != nil {
+			return err
+		}
+		if row.status != RoomActive {
+			return ErrRoomNotFound
+		}
+		var current RoomSettings
+		if err := json.Unmarshal([]byte(row.settingsJSON), &current); err != nil {
+			return err
+		}
+		next, err := patch.Apply(current)
+		if err != nil {
+			return err
+		}
+		if next != current {
+			raw, err := json.Marshal(next)
+			if err != nil {
+				return err
+			}
+			if err := s.store.UpdateSettingsTx(ctx, tx, row.id, next.Title, string(raw)); err != nil {
+				return err
+			}
+			if err := s.store.InsertAuditTx(ctx, tx, row.id, actorID, "settings_changed",
+				map[string]any{"before": current, "after": next}, s.now()); err != nil {
+				return err
+			}
+			row, err = s.store.GetRoomByIDTx(ctx, tx, row.id)
+			if err != nil {
+				return err
+			}
+		}
+		result, err = s.snapshotOf(ctx, tx, row)
+		return err
+	})
+	return result, err
+}
+
 // UpdateLocation 更新房间地点，仅 owner/admin 可操作。
 func (s *Service) UpdateLocation(ctx context.Context, code string, actorID int64, loc Location) (Snapshot, error) {
 	if !loc.Valid() {

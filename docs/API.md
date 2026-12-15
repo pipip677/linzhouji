@@ -41,7 +41,7 @@
 | GET | `/rooms/{code}/qrcode` | 房间成员 | 房间小程序码（`image/jpeg` 二进制，非 JSON）；未配置微信凭证返回 `QR_UNAVAILABLE` 503 | ✅ |
 | PUT | `/rooms/{code}/location` | owner/admin | 更新酒局地点，body=`UpdateLocationRequest` | ✅ |
 | GET | `/rooms/{code}/share` | 房间成员 | 分享卡片数据 `RoomShareInfo`（含转发 path/scene，关房档案也可取） | ✅ |
-| PATCH | `/rooms/{code}/settings` | owner/admin | 改设置，body=`UpdateSettingsRequest` | 计划中 |
+| PUT | `/rooms/{code}/settings` | owner/admin | 修改进行中酒局的换算率、单位、欠酒开关与标题，body=`UpdateSettingsRequest`，返回 `RoomSnapshot` | ✅ |
 | PUT | `/rooms/{code}/members/{uid}/role` | owner | 任命/撤管理员，body=`UpdateRoleRequest` | 计划中 |
 | DELETE | `/rooms/{code}/members/{uid}` | owner/admin | 踢人（admin 不能踢 admin/owner） | 计划中 |
 | POST | `/rooms/{code}/close` | owner/admin | 结束本局，保留成员与账单，返回 204；重复调用幂等 | ✅ |
@@ -60,6 +60,8 @@
 - 手动成员计入人数上限，可与自行加入的成员共同记分；真实用户加入不会自动认领同名手动成员
 - 添加手动成员、写审计 `guest_added`、推进房间版本在同一事务内完成；`isGuest=false` 表示真实加入的成员
 - 登录时未填写昵称，默认使用「成员」
+
+房间设置请求示例：`{"settings":{"bottleSize":30,"unitName":"个","allowDebt":true,"title":"好友酒局"}}`。只更新传入字段，换算率须为 1–1000 的整数，单位去空白后为 1–4 个字符，标题最多 40 个字符（可清空恢复默认）。空更新、未知字段与 `initialScore` 修改均返回 `BAD_REQUEST`；普通成员/外人返回 403，已结束或不存在的酒局返回 404。同值保存幂等，不重复推进版本或写审计；成功变更与 `settings_changed` 审计、房间 version+1 同事务提交。初始余额、原有流水和余额不重算，新划瓶按新换算率扣减；瓶/个展示按当前换算率更新。
 
 ## 3. 喝酒记分模块（drink）
 

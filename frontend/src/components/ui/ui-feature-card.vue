@@ -1,5 +1,5 @@
 <template>
-  <view class="feature-card" :class="[tone, { disabled }]" @click="select">
+  <view class="feature-card" :class="[tone, { disabled, 'is-focused': focused }]" @click="select">
     <view class="feature-top">
       <view class="feature-eyebrow">
         <view class="feature-dot" />
@@ -32,6 +32,7 @@ const props = withDefaults(
     note?: string
     tone?: 'forest' | 'sage'
     disabled?: boolean
+    focused?: boolean
   }>(),
   { tone: 'forest', disabled: false },
 )
@@ -61,6 +62,10 @@ function select() {
   background: #f0f5ed;
   border-color: #e3ebde;
   box-shadow: 0 8rpx 24rpx rgba(27, 57, 38, 0.04);
+}
+.feature-card.is-focused {
+  box-shadow: 0 18rpx 36rpx rgba(20, 62, 49, 0.2);
+  border-color: rgba(36, 99, 76, 0.18);
 }
 .feature-top,
 .feature-action {

@@ -3,14 +3,19 @@
     <template v-if="snapshot">
       <view class="page-head">
         <text class="page-label">喝酒记分</text>
-        <UiButton
-          size="small"
-          variant="ghost"
-          :block="false"
-          @click="showLogs = true"
-        >
-          操作日志 ↗
-        </UiButton>
+        <view class="head-actions">
+          <UiButton v-if="canScore" size="small" variant="secondary" :block="false" @click="showSettings = true">
+            房间设置
+          </UiButton>
+          <UiButton
+            size="small"
+            variant="ghost"
+            :block="false"
+            @click="showLogs = true"
+          >
+            操作日志 ↗
+          </UiButton>
+        </view>
       </view>
       <UiCard tone="primary" class="room-overview">
         <view class="overview-title">
@@ -107,6 +112,13 @@
         @close="showEnd = false"
         @ended="ended"
       />
+      <SettingsSheet
+        v-if="showSettings"
+        :room-code="code"
+        :settings="snapshot.room.settings"
+        @close="showSettings = false"
+        @saved="settingsSaved"
+      />
       <text class="save-note">酒账自动保存，退出后也能在「我的」中找到。</text>
       <RecordLogSheet
         v-if="showLogs"
@@ -168,6 +180,7 @@ import {
 import MemberSheet from '@/modules/drink/components/member-sheet.vue'
 import ScoreSheet from '@/modules/drink/components/score-sheet.vue'
 import EndRoomSheet from '@/modules/room/components/end-room-sheet.vue'
+import SettingsSheet from '@/modules/room/components/settings-sheet.vue'
 import PreviousSessionCard from '@/modules/drink/components/previous-session-card.vue'
 import { getRoom, nextRoom } from '@/modules/room/api'
 import {
@@ -193,6 +206,7 @@ const focusMember = ref(0)
 const previousSession = ref<PreviousSession | null>(null)
 const previousError = ref('')
 const showEnd = ref(false)
+const showSettings = ref(false)
 const restarting = ref(false)
 const snapshot = ref<RoomSnapshot | null>(null)
 const score = ref<ScoreView | null>(null)
@@ -249,6 +263,7 @@ onShow(() => {
       !selectedMember.value &&
       !bottleMember.value &&
       !showLogs.value &&
+      !showSettings.value &&
       !showEnd.value
     )
       void loadAll(true)
@@ -351,6 +366,11 @@ async function ended() {
   showEnd.value = false
   await loadAll()
 }
+async function settingsSaved(updated: RoomSnapshot) {
+  snapshot.value = updated
+  showSettings.value = false
+  await loadAll()
+}
 async function restart() {
   if (restarting.value) return
   restarting.value = true
@@ -417,6 +437,11 @@ async function bottleSaved() {
 .page-label {
   color: var(--ui-secondary);
   font-size: 25rpx;
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 .room-overview {
   padding: 36rpx;

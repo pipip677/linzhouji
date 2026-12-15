@@ -474,6 +474,7 @@ async function profileSaved() {
 }
 
 onShow(async () => {
+  uni.hideTabBar({ animation: false })
   if (isLoggedIn.value) {
     try {
       await ensureLogin()
