@@ -1,0 +1,4 @@
+interface:
+  display_name: "麟州集微信开发者工具"
+  short_description: "麟州集微信小程序导入、编译、联调和 WXSS 排错指南"
+  default_prompt: "使用 $linzhouji-wechat-devtools 为麟州集导入或调试微信小程序，核对项目路径、AppID、WXSS 编译及实际预览。"

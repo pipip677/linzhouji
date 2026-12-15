@@ -4,6 +4,14 @@
 
 ## 2026-12-14
 
+### 微信开发者工具接入 skill
+
+- 新增项目内 `linzhouji-wechat-devtools` skill，记录导入目录、开发/生产构建、AppID、本地软件操作、原生 WXSS 校验、样式兼容与登录排错
+- 从 AGENTS.md、CLAUDE.md、前端 README 链接到统一入口，供后续智能体和开发者使用
+- 仅文档与 skill 元数据变更，不改变应用运行、接口或服务器配置
+- 验证：skill 格式校验通过；项目入口链接、npm 命令、AppID、相关文件及 skill 元数据均已核对，`git diff --check` 通过
+
+
 ### 微信开发者工具 WXSS 编译修复
 
 - 记分弹层改用明确的布局容器与 class，移除微信 WXSS 不支持的通配选择器

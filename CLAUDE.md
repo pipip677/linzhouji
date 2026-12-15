@@ -16,6 +16,10 @@
 业务规则唯一来源 [docs/DOMAIN-DRINK.md](docs/DOMAIN-DRINK.md)，
 协议契约在 `proto/linzhouji/v1/`，HTTP/WS 映射见 [docs/API.md](docs/API.md)。
 
+## 微信开发者工具项目 skill
+
+微信小程序导入、编译、预览、WXSS 或开发者工具运行排错，按 [.agents/skills/linzhouji-wechat-devtools/SKILL.md](.agents/skills/linzhouji-wechat-devtools/SKILL.md) 执行。uni 编译通过不能替代微信原生校验与模拟器实际显示验证；登录成功另行确认。
+
 ## 技术栈红线（最高优先级）
 
 **只能用项目既有技术栈，禁止引入第二套后端或云服务**（详见 WORKFLOW 4.0）：

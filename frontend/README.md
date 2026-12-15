@@ -3,6 +3,8 @@
 一套代码双端编译：**微信小程序**（主）+ **H5**（测试/分享）。
 品牌名「麟州集」，工程标识与后端 `linzhouji` 对齐。
 
+微信开发者工具的项目导入、AppID、开发监听、智能体接入和排错流程，统一见 [项目 skill](../.agents/skills/linzhouji-wechat-devtools/SKILL.md)。后续开发者可直接按该文档操作。
+
 ## 1. 环境与命令
 
 Node 18+（本机 Node 25 验证通过），包管理用 npm：
