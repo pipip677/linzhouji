@@ -82,7 +82,14 @@ func (s *Store) CreateTempTx(ctx context.Context, tx DBTX, nickname string) (Use
 	if err != nil {
 		return User{}, err
 	}
-	return User{ID: id, Nickname: defaultNickname(nickname), IsTemp: true, CreatedAt: now}, nil
+	name := defaultNickname(nickname)
+	return User{
+		ID:               id,
+		Nickname:         name,
+		ProfileCompleted: profileCompleted(name, ""),
+		IsTemp:           true,
+		CreatedAt:        now,
+	}, nil
 }
 
 // GetByID 鉴权中间件每请求查一次（角色在 room_member 另查，不放 JWT）。
@@ -111,6 +118,7 @@ func scanUser(row rowScanner) (User, error) {
 	}
 	u.OpenID = openID.String
 	u.IsTemp = isTemp == 1
+	u.ProfileCompleted = profileCompleted(u.Nickname, u.AvatarURL)
 	return u, nil
 }
 

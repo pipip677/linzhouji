@@ -5,6 +5,8 @@ export interface User {
   id: number
   nickname: string
   avatarUrl: string
+  // 服务端派生字段：头像与自定义昵称都填好才为 true，前端据此弹资料补全引导。
+  profileCompleted: boolean
   createdAt: number
 }
 

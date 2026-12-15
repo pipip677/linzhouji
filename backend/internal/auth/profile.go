@@ -16,6 +16,13 @@ func validateNickname(nickname string) error {
 	return nil
 }
 
+// profileCompleted 是资料完善度的唯一判定（领域纯函数）：
+// 已上传自有头像，且昵称是用户自定义值而非系统默认「成员」。
+// 前端据此在进入小程序时弹出头像昵称补全引导。
+func profileCompleted(nickname, avatarURL string) bool {
+	return avatarURL != "" && nickname != "" && nickname != defaultNickname("")
+}
+
 func (s *Service) WithAvatars(avatars *AvatarStore) *Service {
 	s.avatars = avatars
 	return s

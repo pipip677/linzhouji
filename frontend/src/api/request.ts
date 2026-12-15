@@ -94,6 +94,18 @@ export const http = {
     request<T>({ method: 'POST', url, data, auth: false }),
 }
 
+// 真机上 uploadFile 走独立的「uploadFile 合法域名」校验，请求被拦截时不会产生
+// HTTP 状态码，只在 fail 回调的 errMsg 里给出原因，这里转换成可定位的错误文案。
+function uploadFailMessage(errMsg: string): string {
+  if (/domain|url not in/i.test(errMsg)) {
+    return '头像上传失败：小程序后台未配置 uploadFile 合法域名'
+  }
+  if (/timeout/i.test(errMsg)) {
+    return '头像上传超时，请切换网络后重试'
+  }
+  return '头像上传失败，请检查连接'
+}
+
 // uploadFile 的响应是 JSON 字符串，沿用普通请求的鉴权和错误信封。
 export function upload<T>(url: string, filePath: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -118,7 +130,11 @@ export function upload<T>(url: string, filePath: string): Promise<T> {
         const error = (body as ApiErrorBody | null)?.error
         reject(new ApiError(error?.code ?? 'INTERNAL', error?.message ?? '头像上传失败', res.statusCode))
       },
-      fail: () => reject(new ApiError('NETWORK', '头像上传失败，请检查连接', 0)),
+      fail: (err) => {
+        // 真机调试/vConsole 可凭 errMsg 区分域名白名单、超时与断网。
+        console.error('[upload] 头像上传失败：', err?.errMsg ?? err)
+        reject(new ApiError('NETWORK', uploadFailMessage(err?.errMsg ?? ''), 0))
+      },
     })
   })
 }
