@@ -50,9 +50,10 @@ function onInput(event: Event & { detail?: { value: string } }) {
   padding: 0 24rpx;
   color: var(--ui-text);
   font-size: 29rpx;
-  background: var(--ui-inset);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(233, 242, 237, 0.72));
   border: 1px solid var(--ui-border);
   border-radius: 22rpx;
+  box-shadow: inset 0 2rpx 4rpx rgba(45, 83, 58, 0.035), 0 1rpx 0 rgba(255, 255, 255, 0.9);
 }
 .monospace {
   height: 112rpx;

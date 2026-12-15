@@ -53,28 +53,38 @@ function select() {
   overflow: hidden;
   padding: 34rpx;
   color: #fff;
-  background: var(--ui-primary-dark);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, rgba(58, 115, 85, 0.98), rgba(17, 58, 43, 0.99));
+  border: 1px solid rgba(221, 245, 229, 0.46);
   border-radius: 42rpx;
-  box-shadow: 0 14rpx 32rpx rgba(20, 62, 49, 0.09);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.28), 0 18rpx 46rpx rgba(20, 62, 49, 0.16);
+}
+.feature-card::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent 38%, transparent 78%, rgba(255, 255, 255, 0.055));
+  pointer-events: none;
+  content: '';
 }
 .feature-card.sage {
   --feature-secondary: #607c6b;
   color: var(--ui-primary-dark);
-  background: #f0f5ed;
-  border-color: #e3ebde;
-  box-shadow: 0 8rpx 24rpx rgba(27, 57, 38, 0.04);
+  background: linear-gradient(145deg, rgba(255, 255, 247, 0.95), rgba(221, 237, 216, 0.88));
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 2rpx 0 #fff, 0 18rpx 46rpx rgba(27, 57, 38, 0.1);
 }
 .feature-card.is-focused {
-  box-shadow: 0 18rpx 36rpx rgba(20, 62, 49, 0.2);
-  border-color: rgba(36, 99, 76, 0.18);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.38), inset 0 -1rpx 0 rgba(255, 255, 255, 0.09), 0 22rpx 44rpx rgba(20, 62, 49, 0.19);
 }
 .feature-card.sage.is-preview {
-  background: #dce8d4;
-  border-color: #bdcfb2;
+  background: linear-gradient(155deg, #f4faee, #cbdcc1);
+  border-color: #b1c7a6;
+  box-shadow: inset 0 3rpx 0 rgba(255, 255, 255, 0.95), 0 7rpx 24rpx rgba(43, 78, 40, 0.1);
 }
 .feature-card.forest.is-preview {
-  background: #426d58;
+  background: linear-gradient(155deg, #5e8c70, #355c47);
   border-color: #6d927a;
 }
 .is-preview .feature-top,
@@ -170,14 +180,18 @@ function select() {
   min-height: 88rpx;
   padding: 20rpx 26rpx;
   color: var(--ui-primary-dark);
-  background: #e4f0d8;
+  background: linear-gradient(145deg, rgba(245, 255, 233, 0.96), rgba(217, 239, 197, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.84), 0 6rpx 16rpx rgba(8, 40, 25, 0.08);
   border-radius: 24rpx;
   font-size: 28rpx;
   font-weight: 600;
 }
 .sage .feature-action {
   color: #fff;
-  background: var(--ui-primary);
+  background: linear-gradient(145deg, #4c8868, #20543d);
+  border-color: rgba(229, 248, 232, 0.36);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.23), 0 6rpx 18rpx rgba(31, 76, 48, 0.12);
 }
 .feature-note {
   display: block;

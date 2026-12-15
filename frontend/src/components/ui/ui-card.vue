@@ -18,26 +18,27 @@ const emit = defineEmits<{ (e: 'click'): void }>()
 </script>
 <style scoped>
 .ui-card {
+  position: relative;
   padding: 32rpx;
   color: var(--ui-text);
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border);
+  background: var(--ui-glass-fill);
+  border: 1px solid var(--ui-glass-edge);
   border-radius: var(--ui-card-radius);
-  box-shadow: 0 4rpx 20rpx rgba(23, 51, 36, 0.035);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  box-shadow: var(--ui-glass-shadow);
 }
 .primary {
   color: #fff;
-  background: var(--ui-primary-dark);
-  border-color: transparent;
-  box-shadow: 0 12rpx 28rpx rgba(20, 62, 49, 0.08);
+  background: linear-gradient(145deg, rgba(48, 105, 78, 0.96), rgba(18, 61, 45, 0.99));
+  border-color: rgba(207, 233, 216, 0.38);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.22), 0 16rpx 36rpx rgba(20, 62, 49, 0.14);
 }
 .soft {
-  background: var(--ui-primary-soft);
-  border-color: transparent;
+  background: linear-gradient(145deg, rgba(239, 249, 242, 0.94), rgba(218, 234, 223, 0.74));
 }
 .warm {
-  background: var(--ui-warm-soft);
-  border-color: transparent;
+  background: linear-gradient(145deg, rgba(255, 251, 240, 0.95), rgba(248, 234, 210, 0.78));
 }
 .compact {
   padding: 24rpx;

@@ -42,21 +42,28 @@ function close() {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(17, 35, 26, 0.42);
+  background: rgba(24, 44, 33, 0.3);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 .sheet {
   width: 100%;
   max-width: 560px;
   padding: 16rpx 0 calc(24rpx + env(safe-area-inset-bottom));
-  border-radius: 36rpx 36rpx 0 0;
-  background: var(--ui-surface);
+  border: 1px solid var(--ui-glass-edge);
+  border-bottom: 0;
+  border-radius: 42rpx 42rpx 0 0;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(241, 249, 244, 0.92));
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.98), 0 -14rpx 70rpx rgba(28, 67, 44, 0.14);
 }
 .handle {
   width: 64rpx;
   height: 8rpx;
   margin: 0 auto 24rpx;
   border-radius: 8rpx;
-  background: var(--ui-border);
+  background: rgba(99, 137, 113, 0.28);
 }
 .head {
   display: flex;
@@ -96,7 +103,8 @@ function close() {
   font-size: 42rpx;
   line-height: 1;
   border-radius: 50%;
-  background: var(--ui-inset);
+  background: var(--ui-glass-fill);
+  box-shadow: inset 0 2rpx 0 #fff, 0 3rpx 12rpx rgba(33, 73, 51, 0.08);
 }
 .close::after {
   border: 0;

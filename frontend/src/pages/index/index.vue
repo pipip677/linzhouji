@@ -253,7 +253,9 @@ onShow(() => {
   height: 62rpx;
   color: #fff;
   font-size: 34rpx;
-  background: var(--ui-primary);
+  background: linear-gradient(145deg, #528b6a, #1c5945);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.42), 0 6rpx 16rpx rgba(32, 81, 50, 0.1);
   border-radius: 22rpx;
 }
 .intro {

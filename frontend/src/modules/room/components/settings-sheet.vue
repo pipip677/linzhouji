@@ -108,16 +108,16 @@ async function save() {
 }
 </script>
 <style scoped>
-.conversion-card { padding: 28rpx; border-radius: 26rpx; background: var(--ui-primary-soft); }
+.conversion-card { padding: 28rpx; border-radius: 26rpx; background: linear-gradient(145deg, rgba(248, 255, 249, 0.96), rgba(213, 233, 219, 0.76)); border: 1px solid var(--ui-glass-edge); box-shadow: inset 0 2rpx 0 #fff, 0 8rpx 22rpx rgba(32, 72, 45, 0.055); }
 .field-label { display: block; color: var(--ui-text); font-size: 28rpx; font-weight: 600; }
 .conversion-row { display: flex; align-items: center; gap: 14rpx; margin: 26rpx 0; }
-.step-button { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 62rpx; height: 62rpx; margin: 0; padding: 0; color: var(--ui-primary); background: var(--ui-surface); font-size: 36rpx; border-radius: 18rpx; line-height: 1; }
+.step-button { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 62rpx; height: 62rpx; margin: 0; padding: 0; color: var(--ui-primary); background: var(--ui-glass-fill); font-size: 36rpx; border: 1px solid var(--ui-glass-edge); border-radius: 18rpx; box-shadow: inset 0 2rpx 0 #fff, 0 3rpx 10rpx rgba(33, 73, 51, 0.06); line-height: 1; }
 .step-button::after, .preset::after, .unit-option::after { border: 0; }
 .bottle-input { flex: 1; min-width: 0; height: 80rpx; color: var(--ui-primary-dark); font-size: 56rpx; font-weight: 700; text-align: center; }
 .conversion-unit { flex-shrink: 0; color: var(--ui-primary); font-size: 28rpx; }
 .presets { display: flex; gap: 12rpx; }
 .preset { flex: 1; margin: 0; padding: 14rpx 6rpx; color: var(--ui-secondary); background: rgba(255,255,255,0.65); border-radius: 16rpx; font-size: 24rpx; line-height: 1.4; }
-.preset.selected, .unit-option.selected { color: #fff; background: var(--ui-primary); }
+.preset.selected, .unit-option.selected { color: #fff; background: linear-gradient(145deg, #498162, #1c5945); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.22), 0 4rpx 12rpx rgba(29, 79, 52, 0.1); }
 .conversion-note { display: block; margin-top: 20rpx; color: var(--ui-secondary); font-size: 23rpx; line-height: 1.6; }
 .setting-field { margin-top: 28rpx; }
 .text-input { height: 86rpx; margin-top: 16rpx; padding: 0 22rpx; color: var(--ui-text); background: var(--ui-inset); border-radius: 18rpx; font-size: 28rpx; }
