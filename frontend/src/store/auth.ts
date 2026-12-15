@@ -1,7 +1,7 @@
 // 平台级登录状态。用 Vue3 reactive 的轻量 composable，
 // 不引入额外状态库；token 持久化在公共 request 的 storage 里。
 import { computed, reactive } from 'vue'
-import { devLogin, fetchMe, wxLogin } from '@/modules/auth/api'
+import { devLogin, fetchMe, persistProfile, wxLogin } from '@/modules/auth/api'
 import { getToken } from '@/api/request'
 import type { LoginResult, User } from '@/types/api'
 
@@ -21,6 +21,7 @@ async function doLogin(nickname: string): Promise<LoginResult> {
   let result: LoginResult
   // #ifdef MP-WEIXIN
   const { code } = await uni.login({ provider: 'weixin' })
+  if (!code) throw new Error('未取得微信登录凭证，请重试')
   result = await wxLogin({ code, nickname })
   // #endif
   // #ifndef MP-WEIXIN
@@ -56,7 +57,7 @@ export function useAuth() {
   }
 
   // 优先恢复现有身份，并发页面共享一次登录，避免历史归属发生变化
-  async function ensureLogin(nickname = '成员'): Promise<User> {
+  async function ensureLogin(nickname = ''): Promise<User> {
     await init()
     if (state.user && getToken()) return state.user
     if (loginPromise) return loginPromise
@@ -77,10 +78,19 @@ export function useAuth() {
     }
   }
 
+  async function updateProfile(nickname: string, avatarPath?: string): Promise<User> {
+    await ensureLogin()
+    // 仅在服务器保存成功后更新本地资料，上传失败时保留原头像昵称。
+    const user = await persistProfile(nickname, avatarPath)
+    state.user = user
+    return user
+  }
+
   return {
     state,
     isLoggedIn,
     init,
     ensureLogin,
+    updateProfile,
   }
 }

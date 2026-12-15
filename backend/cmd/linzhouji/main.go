@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -54,6 +55,15 @@ func main() {
 	// 平台鉴权层装配（store → service → server，依赖单向）。
 	wxClient := auth.NewHTTPWxClient(cfg.WxAppID, cfg.WxAppSecret)
 	authSvc := auth.NewService(authStore, wxClient, cfg.JWTSecret, cfg.JWTTTL, cfg.DevLogin)
+	avatarDir := cfg.AvatarDir
+	if avatarDir == "" {
+		avatarDir = filepath.Join(filepath.Dir(cfg.DBPath), "avatars")
+	}
+	avatars, err := auth.NewAvatarStore(avatarDir, cfg.PublicAPIURL)
+	if err != nil {
+		log.Fatalf("头像存储初始化失败: %v", err)
+	}
+	authSvc.WithAvatars(avatars)
 	authSrv := auth.NewServer(authSvc)
 
 	rootMux := http.NewServeMux()
@@ -65,6 +75,7 @@ func main() {
 
 	// 受保护路由：模块路由统一挂在鉴权中间件之后。
 	protectedMux := http.NewServeMux()
+	authSrv.RegisterProfileRoutes(protectedMux)
 	protectedMux.HandleFunc("GET /v1/me", func(w http.ResponseWriter, req *http.Request) {
 		writeJSON(w, http.StatusOK, auth.MustCurrentUser(req.Context()))
 	})

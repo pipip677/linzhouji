@@ -12,9 +12,9 @@ option go_package = "github.com/pipip677/linzhouji/gen/linzhoujiv1;linzhoujiv1";
 message WxLoginRequest {
   // wx.login() 拿到的临时 code，服务端换 openid。
   string code = 1;
-  // 首次登录时的昵称/头像（微信收紧后由用户自填），可选。
+  // 可选昵称，省略时保留原资料；头像改走登录后的上传接口。
   string nickname = 2;
-  string avatar_url = 3;
+  string avatar_url = 3 [deprecated = true];
 }
 
 message WxLoginResponse {
@@ -29,6 +29,19 @@ message User {
   string avatar_url = 3;
   // openid 不下发给客户端，服务端内部使用。
   int64 created_at = 10;
+}
+
+// PUT /me：昵称 1–24 字符；头像只能使用当前用户上传接口返回的 URL。
+// 省略 avatar_url 保留原头像，空字符串清除头像。
+message UpdateProfileRequest {
+  string nickname = 1;
+  optional string avatar_url = 2;
+}
+
+// POST /me/avatar：multipart/form-data，file 为 JPEG/PNG，最大 2 MiB。
+// 上传只保存文件；调用 PUT /me 后才更新用户资料。
+message UploadAvatarResponse {
+  string avatar_url = 1;
 }
 
 // ---------- 模块广场（模块预留的对外契约）----------

@@ -221,16 +221,16 @@ export function setActiveRoomId(code: string): void {
   else uni.removeStorageSync(ACTIVE_KEY)
 }
 
-// 昵称修改走统一 users（当前后端未开放改名接口，先本地更新登录态展示）。
+// 个人资料统一保存到 users，房间内昵称仍可独立修改。
 export async function setNickname(nickname: string): Promise<MjIdentity> {
-  const id = await identity()
-  return { ...id, nickname }
+  const user = await useAuth().updateProfile(nickname)
+  return { playerId: user.id, nickname: user.nickname, avatar: user.avatarUrl }
 }
 
-export function setAvatar(avatar: string): MjIdentity | null {
-  // 头像字段预留：后端 users 暂未开放更新，先记录到本地。
-  uni.setStorageSync('mj:avatar', avatar)
-  return null
+export async function setAvatar(avatarPath: string): Promise<MjIdentity> {
+  const current = await identity()
+  const user = await useAuth().updateProfile(current.nickname, avatarPath)
+  return { playerId: user.id, nickname: user.nickname, avatar: user.avatarUrl }
 }
 
 // ---------- 房间动作 ----------

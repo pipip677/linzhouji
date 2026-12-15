@@ -1,7 +1,7 @@
 # HTTP / WS 接口契约（v1）
 
 - Base URL（测试期）：`https://mingli.bond/linzhouji/api/v1`
-- 认证：除 `wx-login` 外全部带 `Authorization: Bearer <JWT>`
+- 认证：登录、健康检查、模块广场与头像读取免认证；其他接口带 `Authorization: Bearer <JWT>`
 - 编码：JSON，时间一律 Unix 秒（int64），错误信封统一
   `{"error":{"code":"FORBIDDEN","message":"仅房主可操作"}}`
 - 协议消息结构以 `proto/linzhouji/v1/*.proto` 为唯一契约源，本文定义路由映射
@@ -13,8 +13,20 @@
 | POST | `/auth/wx-login` | code 换 token | `WxLoginRequest` | `WxLoginResponse` |
 | POST | `/auth/dev-login` | 开发期临时账号，仅 `LINZHOUJI_DEV_LOGIN=1` 时存在，否则 404 | `{nickname}` | `WxLoginResponse` |
 | GET | `/me` | 当前登录用户（需认证） | — | `User` |
+| PUT | `/me` | 更新本人昵称头像（JWT 决定身份） | `UpdateProfileRequest` | `User` |
+| POST | `/me/avatar` | 上传本人头像（需认证），最大 2 MiB JPEG/PNG | multipart 的 `file` 字段 | `UploadAvatarResponse` |
+| GET | `/avatars/{filename}` | 已上传头像的公开持久地址（免认证） | — | 图片 |
 | GET | `/modules` | 模块广场（预留机制） | — | `ListModulesResponse` |
 | GET | `/healthz` `/readyz` | 存活/就绪（免认证） | — | 纯文本 |
+
+小程序登录与资料保存：
+
+1. 使用 `button open-type="chooseAvatar"` 与 `input type="nickname"` 收集资料（基础库至少 2.21.2；建议使用包含内容安全检测的 2.24.4 以上版本）
+2. `wx.login()` 获得 code，`POST /auth/wx-login` 仅提交 code 和可选昵称；服务端调用 `sns/jscode2session` 换 openid，查建 users 并签发 JWT，openid/session_key 不下发
+3. 使用该 JWT，`wx.uploadFile` 将临时头像上传到 `/me/avatar`，multipart 字段名 `file`；支持 JPEG/PNG，最大 2 MiB、4096×4096，返回自有服务器永久 `avatarUrl`
+4. `PUT /me` 提交 `{"nickname":"好友","avatarUrl":"上传接口返回的地址"}`；只修改 JWT 对应用户，不接受客户端指定身份。省略 `avatarUrl` 保留头像，空字符串清除头像；非本用户上传的 URL、临时路径和外部 URL 均拒绝
+
+昵称去除首尾空白后需为 1–24 个 Unicode 字符。上传文件本身不修改资料，资料保存失败时可重试；重新登录省略昵称头像时保留原资料。旧登录字段 `avatarUrl` 已废弃并忽略，头像统一走上传接口。本功能复用 users 表，无数据库迁移；部署和备份须包含头像目录。
 
 ## 2. 房间（platform 层）
 

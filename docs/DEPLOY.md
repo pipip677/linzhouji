@@ -35,6 +35,10 @@ LINZHOUJI_JWT_SECRET=<上一步生成>
 LINZHOUJI_DEV_LOGIN=1
 LINZHOUJI_HTTP_ADDR=:8090
 LINZHOUJI_DB_PATH=/data/app.db
+LINZHOUJI_PUBLIC_API_URL=https://mingli.bond/linzhouji/api
+LINZHOUJI_AVATAR_DIR=/data/avatars
+LINZHOUJI_WX_APPID=<小程序 AppID>
+LINZHOUJI_WX_APP_SECRET=<服务器端 AppSecret>
 LINZHOUJI_ROOM_MAX_MEMBER=50
 EOF
 chmod 600 .env
@@ -89,14 +93,19 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 - 备份：SQLite 单文件，`sqlite3 app.db ".backup ..."` 或直接停容器拷文件，
   建议每日 cron 备份到对象存储
+- 头像随 `/data/avatars` 持久保存，须与数据库一起备份和恢复；更换公开域名时需同时迁移已保存的头像 URL
 - 回滚：镜像打 git sha 标签，`docker compose up -d` 指定旧镜像；
   迁移只增不删，旧版本二进制兼容新表（新增列/表不影响旧代码）
 
 ## 6. 小程序后台配置
 
 - request 合法域名：`https://mingli.bond`
+- uploadFile、downloadFile 合法域名：`https://mingli.bond`，头像上传与下载分别使用
 - socket 合法域名：`wss://mingli.bond`
 - 开发者工具测试期可勾「不校验合法域名」先行
+- 头像上传接口为 `/linzhouji/api/v1/me/avatar`，头像文件随 SQLite 数据卷保存在 `/data/avatars`；nginx 需允许至少 3 MiB 请求体
+- 生产环境只在服务器 `.env` 配置 AppSecret，前端只拿 `wx.login()` 的临时 code，不保存或提交 Secret
+- `LINZHOUJI_WX_APPID` 必须与 `frontend/src/manifest.json` 中 `mp-weixin.appid` 一致；生产环境关闭 `LINZHOUJI_DEV_LOGIN`
 
 ## 7. 正式上线切换点（测试期不做）
 

@@ -23,49 +23,45 @@ func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
-// UpsertByOpenID 按 openid 查用户，不存在则创建；已存在则更新昵称头像。
+// UpsertByOpenID 按 openid 幂等建号，省略资料时保留已有值。
 func (s *Store) UpsertByOpenID(ctx context.Context, openID, nickname, avatarURL string) (User, bool, error) {
-	now := timeNow()
-
-	// 先查，区分新建与更新（SQLite 无 RETURNING 的旧版本兼容写法）。
-	row := s.db.QueryRowContext(ctx,
-		`SELECT id, openid, nickname, avatar_url, is_temp, created_at
-		 FROM users WHERE openid = ?`, openID)
-	u, err := scanUser(row)
-	if err == nil {
-		_, err = s.db.ExecContext(ctx,
-			`UPDATE users SET nickname = ?, avatar_url = ? WHERE id = ?`,
-			defaultNickname(nickname), avatarURL, u.ID)
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO users(openid, nickname, avatar_url, is_temp, created_at)
+		 VALUES(?, ?, ?, 0, ?) ON CONFLICT(openid) DO NOTHING`,
+		openID, defaultNickname(nickname), avatarURL, timeNow())
+	if err != nil {
+		return User{}, false, err
+	}
+	inserted, err := res.RowsAffected()
+	if err != nil {
+		return User{}, false, err
+	}
+	if inserted == 0 && (nickname != "" || avatarURL != "") {
+		_, err = s.db.ExecContext(ctx, `UPDATE users SET
+		 nickname = CASE WHEN ? = '' THEN nickname ELSE ? END,
+		 avatar_url = CASE WHEN ? = '' THEN avatar_url ELSE ? END WHERE openid = ?`,
+			nickname, nickname, avatarURL, avatarURL, openID)
 		if err != nil {
 			return User{}, false, err
 		}
-		u.Nickname = defaultNickname(nickname)
-		u.AvatarURL = avatarURL
-		return u, false, nil
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return User{}, false, err
-	}
+	u, err := scanUser(s.db.QueryRowContext(ctx,
+		`SELECT id, openid, nickname, avatar_url, is_temp, created_at FROM users WHERE openid = ?`, openID))
+	return u, inserted == 1, err
+}
 
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO users(openid, nickname, avatar_url, is_temp, created_at)
-		 VALUES(?, ?, ?, 0, ?)`,
-		openID, defaultNickname(nickname), avatarURL, now)
-	if err != nil {
-		return User{}, false, err
+func (s *Store) UpdateProfile(ctx context.Context, id int64, nickname string, avatarURL *string) (User, error) {
+	var avatar any
+	if avatarURL != nil {
+		avatar = *avatarURL
 	}
-	id, err := res.LastInsertId()
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE users SET nickname = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?`,
+		nickname, avatar, id)
 	if err != nil {
-		return User{}, false, err
+		return User{}, err
 	}
-	return User{
-		ID:        id,
-		OpenID:    openID,
-		Nickname:  defaultNickname(nickname),
-		AvatarURL: avatarURL,
-		IsTemp:    false,
-		CreatedAt: now,
-	}, true, nil
+	return s.GetByID(ctx, id)
 }
 
 // CreateTemp 创建 H5/开发期临时账号（openid 为 NULL，is_temp=1）。

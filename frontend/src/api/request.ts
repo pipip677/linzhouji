@@ -73,7 +73,7 @@ function request<T>(opts: RequestOptions): Promise<T> {
         const body = res.data as ApiErrorBody | undefined
         const code = body?.error?.code ?? 'INTERNAL'
         const message = body?.error?.message ?? `请求失败(${status})`
-        if (status === 401) {
+        if (auth && status === 401) {
           clearToken()
         }
         reject(new ApiError(code, message, status))
@@ -90,4 +90,35 @@ export const http = {
   post: <T>(url: string, data?: AnyObject) => request<T>({ method: 'POST', url, data }),
   put: <T>(url: string, data?: AnyObject) => request<T>({ method: 'PUT', url, data }),
   del: <T>(url: string) => request<T>({ method: 'DELETE', url }),
+  postPublic: <T>(url: string, data?: AnyObject) =>
+    request<T>({ method: 'POST', url, data, auth: false }),
+}
+
+// uploadFile 的响应是 JSON 字符串，沿用普通请求的鉴权和错误信封。
+export function upload<T>(url: string, filePath: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: `${API_V1}${url}`,
+      filePath,
+      name: 'file',
+      header: { Authorization: `Bearer ${getToken()}` },
+      success: (res) => {
+        if (res.statusCode === 401) clearToken()
+        let body: unknown
+        try {
+          body = JSON.parse(res.data)
+        } catch {
+          reject(new ApiError('INTERNAL', '上传响应异常，请重试', res.statusCode))
+          return
+        }
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(body as T)
+          return
+        }
+        const error = (body as ApiErrorBody | null)?.error
+        reject(new ApiError(error?.code ?? 'INTERNAL', error?.message ?? '头像上传失败', res.statusCode))
+      },
+      fail: () => reject(new ApiError('NETWORK', '头像上传失败，请检查连接', 0)),
+    })
+  })
 }

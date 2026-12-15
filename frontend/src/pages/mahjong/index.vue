@@ -15,7 +15,7 @@
       <text class="panel-label">你的昵称</text>
       <!-- #ifdef MP-WEIXIN -->
       <view class="nick-row">
-        <button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+        <button class="avatar-btn" open-type="chooseAvatar" :disabled="avatarUploading" :loading="avatarUploading" @chooseavatar="onChooseAvatar">
           <image v-if="avatar" class="avatar-img" :src="avatar" mode="aspectFill" />
           <view v-else class="avatar-img avatar-ph">选</view>
         </button>
@@ -95,6 +95,7 @@ export default {
     return {
       nickname: '',
       avatar: '',
+      avatarUploading: false,
       capacity: 4,
       startScoreText: '100',
       joinCode: '',
@@ -134,13 +135,20 @@ export default {
     rollNick() {
       this.nickname = randomNickname()
     },
-    // 微信小程序：chooseAvatar 选头像后保存（后端用户头像接口预留）。
-    onChooseAvatar(e: { detail?: { avatarUrl?: string } }) {
+    // 只把服务器保存成功后的永久地址放入模块状态。
+    async onChooseAvatar(e: { detail?: { avatarUrl?: string } }) {
       const url = e && e.detail && e.detail.avatarUrl
-      if (!url) return
-      this.avatar = url
-      setAvatar(url)
-      if (store.me) store.me.avatar = url
+      if (!url || this.avatarUploading) return
+      this.avatarUploading = true
+      try {
+        const me = await setAvatar(url)
+        this.avatar = me.avatar || ''
+        store.me = me
+      } catch (e) {
+        uni.showToast({ title: (e as Error).message || '头像保存失败', icon: 'none' })
+      } finally {
+        this.avatarUploading = false
+      }
     },
     inc() {
       this.capacity = Math.min(6, this.capacity + 1)
@@ -149,7 +157,7 @@ export default {
       this.capacity = Math.max(2, this.capacity - 1)
     },
     async create() {
-      if (this.creating) return
+      if (this.creating || this.avatarUploading) return
       const score = parseInt(this.startScoreText, 10)
       if (!Number.isInteger(score) || score <= 0 || score > 100000) {
         return uni.showToast({ title: '起始分数需为 1~100000 的整数', icon: 'none' })
@@ -172,7 +180,7 @@ export default {
     async join() {
       const code = normalizeCode(this.joinCode)
       if (code.length !== 4) return uni.showToast({ title: '请输入 4 位房间号', icon: 'none' })
-      if (this.joining) return
+      if (this.joining || this.avatarUploading) return
       this.joining = true
       try {
         const { room } = await joinRoom({ roomId: code, nickname: this.nickname })

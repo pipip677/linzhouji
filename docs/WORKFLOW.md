@@ -182,7 +182,7 @@ frontend/src/
 
 ### 变更日志（强制）
 
-- 每次项目改动必须同步更新根目录 `CHANGELOG.md`，与代码放在同一分支和 PR
+- 每次项目改动必须同步更新 `changelog/YYYY-MM-DD-主题.md` 与根目录 `CHANGELOG.md` 索引，与代码放在同一分支和 PR
 - 功能、修复、UI、协议/迁移、配置、文档和工作流变更均适用
 - 日期倒序记录用户可见行为、兼容/部署影响与实际验证结果；未验证时不得写已通过
 - 交付前以最终 diff 核对条目，后续范围变化必须同步改写；无 changelog 更新不得合并
@@ -249,7 +249,7 @@ git push -u origin HEAD      # 开 PR，标题标 hotfix
 
 每个 PR 合并前自查：
 
-- [ ] `CHANGELOG.md` 已覆盖本轮最终改动及实际验证结果
+- [ ] `changelog/` 日期记录与 `CHANGELOG.md` 索引已覆盖本轮最终改动及实际验证结果
 
 - [ ] `make check`（后端 vet + race 测试）/ `npm run check`（前端）本地全绿
 - [ ] 新模块按第 4 节分层：domain / service / server / store / module 职责不串层，
