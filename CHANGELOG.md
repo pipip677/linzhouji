@@ -2,6 +2,7 @@
 
 项目变更记录已按日期拆分到 [`changelog/`](changelog/) 目录。
 
+- [2026-12-15 今天吃点甚大转盘](changelog/2026-12-15-wheel-lunch-picker.md)
 - [2026-12-15 进入小程序引导补全资料与头像上传诊断](changelog/2026-12-15-profile-completion-prompt.md)
 - [2026-12-15 浅色绿系 Liquid Glass](changelog/2026-12-15-liquid-ui.md)
 - [2026-12-15 首页叠层卡片修正](changelog/2026-12-15-home-stacked-cards.md)

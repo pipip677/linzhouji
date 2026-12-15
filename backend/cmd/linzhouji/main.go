@@ -18,6 +18,7 @@ import (
 	"github.com/pipip677/linzhouji/internal/modules"
 	"github.com/pipip677/linzhouji/internal/modules/drink"
 	"github.com/pipip677/linzhouji/internal/modules/mahjong"
+	"github.com/pipip677/linzhouji/internal/modules/wheel"
 	"github.com/pipip677/linzhouji/internal/platform"
 	"github.com/pipip677/linzhouji/internal/storage"
 )
@@ -47,6 +48,7 @@ func main() {
 	mods := []modules.Module{
 		drink.New(db, platformStore),
 		mahjong.New(db, mahjongUserProvider{store: authStore}),
+		wheel.New(db),
 	}
 	if err := storage.Migrate(ctx, db, mods); err != nil {
 		log.Fatalf("数据库迁移失败: %v", err)
@@ -100,6 +102,7 @@ func main() {
 	rootMux.Handle("/v1/me/", guarded)
 	// mahjong 模块用独立前缀 /v1/mahjong/*。
 	rootMux.Handle("/v1/mahjong/", guarded)
+	rootMux.Handle("/v1/wheel/", guarded)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -140,9 +143,14 @@ func registerHealth(mux *http.ServeMux, db interface{ PingContext(context.Contex
 }
 
 func registerModules(mux *http.ServeMux, mods []modules.Module) {
+	entryPaths := map[string]string{
+		"drink":   "/pages/room/join",
+		"mahjong": "/pages/mahjong/index",
+		"wheel":   "/modules/wheel/pages/index",
+	}
 	infos := make([]modules.Info, 0, len(mods))
 	for i, mod := range mods {
-		infos = append(infos, modules.Descriptor(mod, true, "/pages/room/join", i+1))
+		infos = append(infos, modules.Descriptor(mod, true, entryPaths[mod.Name()], i+1))
 	}
 	mux.HandleFunc("GET /v1/modules", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"modules": infos})
