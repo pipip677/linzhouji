@@ -2,6 +2,7 @@
 
 项目变更记录已按日期拆分到 [`changelog/`](changelog/) 目录。
 
+- [2026-12-16 Agent skill 沉淀：开发事故与排查纪律](changelog/2026-12-16-agent-skills-lessons.md)
 - [2026-12-16 吹牛骰子与骰盅皮肤](changelog/2026-12-16-drink-dice-cup.md)
 - [2026-12-16 我的房间概览调整](changelog/2026-12-16-mine-summary.md)
 - [2026-12-15 今天吃点甚大转盘](changelog/2026-12-15-wheel-lunch-picker.md)
