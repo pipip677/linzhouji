@@ -31,6 +31,12 @@ description: 为麟州集维护微信小程序登录、头像昵称填写和自�
 | 微信端点 | sns/jscode2session | 公众号 sns/userinfo |
 | 再次登录 | 保留已有用户及省略的资料 | 静默切 dev-login、默认资料覆盖 |
 
+产品提出「进入小程序就获取头像昵称」时，不能承诺静默拿到：2022 年后
+`getUserProfile`/`getUserInfo` 不再返回真实头像昵称。当前落地方式是启动时静默
+`wx.login` 建号/恢复身份，`User.profileCompleted=false`（无头像或昵称仍是默认
+「成员」）时首页自动弹出资料 sheet，每次冷启动至多引导一次；用户关闭后不反复打扰。
+不要用硬编码「昵称 == 成员」在前端判断，也不要把微信返回的灰色默认头像当成已完善。
+
 ## 配置与排查
 
 `LINZHOUJI_WX_APPID` 与 manifest 的小程序 AppID 一致；Secret 使用服务端 `LINZHOUJI_WX_APP_SECRET`，兼容旧名 `LINZHOUJI_WX_APPSECRET`。只检查变量是否存在及脱敏微信错误码，不读取或打印 Secret 的值。网络错误可能包含带凭证的 URL，不能直接返回客户端。
@@ -38,6 +44,33 @@ description: 为麟州集维护微信小程序登录、头像昵称填写和自�
 `LINZHOUJI_PUBLIC_API_URL` 是外部 API 根地址，不带 `/v1`；`LINZHOUJI_AVATAR_DIR` 默认与 SQLite 同级的 `avatars/`，容器为 `/data/avatars`，备份需包含图片。头像目前接受不超过 2 MiB、4096×4096 的 JPEG/PNG，nginx 需允许 3 MiB 请求体。
 
 微信后台 request/uploadFile/downloadFile 合法域名均配置 `https://mingli.bond`；开发者工具“不校验域名”不能替代真机验证。正式环境关闭 dev-login。
+
+## 排查纪律：没有证据不要把「域名没配」当结论
+
+2026-12-15 真机头像上传失败时，曾仅凭「普通 request 正常、uploadFile 失败、
+未认证 POST `/me/avatar` 返回 401」就判断是 uploadFile 合法域名缺失。后来带有效 JWT
+实测上传 200，且微信后台截图显示四类域名早已配置；最初的根因并未被证实。
+
+必须遵守：
+
+1. **未认证 401 不能证明路由存在**。`main.go` 把整个 `/v1/me/` 子树都挂在鉴权中间件后，
+   `/v1/me/avatar` 和一个不存在的 `/v1/me/nonexistent` 用坏 token 都会返回 401。
+   要验证路由是否部署，必须带有效 token 走完整业务链路，或查启动日志/路由注册。
+2. 先用 upload fail 回调里的 `errMsg` 区分：
+   - `url not in domain list`：才是域名白名单/缓存问题；
+   - `timeout`：网络或服务端耗时；
+   - 有 HTTP 状态码：看状态码与错误信封（413 请求体、400 图片、401 token 等）。
+   没有真机 errMsg 时，只能给可能原因和下一步，不要下定论。
+3. 测试环境若开启 `LINZHOUJI_DEV_LOGIN=1`，可用 dev-login 拿 JWT 做端到端探测：
+   上传一张合法的小 PNG → `PUT /me` 保存返回的 avatarUrl → 免认证 GET 头像。
+   这能一次验证路由、multipart、图片编码、avatar 目录、静态读取和鉴权。
+   注意：**探测会真实创建 users 行和头像文件**，用专门的测试昵称，记录 user id/文件，
+   能清理就清理，不要反复创建；生产环境禁止用 dev-login 探测。
+4. 微信后台 request/uploadFile/downloadFile 是各自独立的名单，配置后也可能有客户端缓存；
+   让用户彻底杀掉小程序冷启动（开发者工具重新编译）再验证。改配置不等于立即生效。
+5. 普通 `wx.request` 与 `wx.uploadFile` 都走 `https://mingli.bond`，但两者域名名单、
+   请求体限制和超时表现不同；排查时分层：客户端 errMsg → nginx access/error log →
+   应用日志 → 磁盘头像目录，不要只看其中一层。
 
 ## 验证与交付
 

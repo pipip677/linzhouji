@@ -7,3 +7,5 @@
 涉及微信登录、头像昵称收集或头像上传时，使用 [.agents/skills/linzhouji-wechat-login/SKILL.md](.agents/skills/linzhouji-wechat-login/SKILL.md)。
 
 公共 UI、卡片、底栏和弹层视觉调整，使用 [.agents/skills/linzhouji-liquid-ui/SKILL.md](.agents/skills/linzhouji-liquid-ui/SKILL.md)，统一采用浅色绿系 Liquid Glass。
+
+涉及多会话仓库状态、commit/push、GitHub PR、CI 轮询、自动部署或小程序发布时，使用 [.agents/skills/linzhouji-delivery/SKILL.md](.agents/skills/linzhouji-delivery/SKILL.md)，其中记录了本项目已发生的误推分支、shell 引号、dist 不入库等事故与规避方法。
