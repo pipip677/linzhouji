@@ -16,6 +16,7 @@ import (
 	"github.com/pipip677/linzhouji/internal/auth"
 	"github.com/pipip677/linzhouji/internal/config"
 	"github.com/pipip677/linzhouji/internal/modules"
+	"github.com/pipip677/linzhouji/internal/modules/dice"
 	"github.com/pipip677/linzhouji/internal/modules/drink"
 	"github.com/pipip677/linzhouji/internal/modules/mahjong"
 	"github.com/pipip677/linzhouji/internal/modules/wheel"
@@ -48,6 +49,7 @@ func main() {
 	mods := []modules.Module{
 		drink.New(db, platformStore),
 		mahjong.New(db, mahjongUserProvider{store: authStore}),
+		dice.New(),
 		wheel.New(db),
 	}
 	if err := storage.Migrate(ctx, db, mods); err != nil {
@@ -146,6 +148,7 @@ func registerModules(mux *http.ServeMux, mods []modules.Module) {
 	entryPaths := map[string]string{
 		"drink":   "/pages/room/join",
 		"mahjong": "/pages/mahjong/index",
+		"dice":    "/modules/dice/pages/index",
 		"wheel":   "/modules/wheel/pages/index",
 	}
 	infos := make([]modules.Info, 0, len(mods))

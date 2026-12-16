@@ -43,6 +43,19 @@
           {{ locationText }}
         </text>
       </UiCard>
+      <view
+        v-if="snapshot.room.status === 'active'"
+        class="dice-entry"
+        role="button"
+        @click="openDice"
+      >
+        <view class="dice-entry-icon">🎲</view>
+        <view class="dice-entry-copy">
+          <text class="dice-entry-title">吹牛骰子</text>
+          <text class="dice-entry-sub">每人摇自己的，盖好再叫点</text>
+        </view>
+        <text class="dice-entry-go">快速开局 ›</text>
+      </view>
       <view v-if="previousError" class="previous-error">
         <text>上次账单暂时无法读取</text>
         <UiButton size="small" variant="ghost" @click="loadPrevious">
@@ -348,6 +361,11 @@ function copyRoomCode() {
   })
 }
 
+// 骰子是每台手机各自摇的端上玩法，带上房号仅用于在骰子页快速返回本局。
+function openDice() {
+  uni.navigateTo({ url: `/modules/dice/pages/index?room=${code.value}` })
+}
+
 function openScore(member: RoomMember | MemberScore) {
   if (canScore.value) selectedMember.value = member
 }
@@ -392,6 +410,56 @@ async function bottleSaved() {
 }
 </script>
 <style scoped>
+.dice-entry {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin-top: 22rpx;
+  padding: 22rpx 26rpx;
+  border: 1rpx solid rgba(214, 180, 105, 0.32);
+  border-radius: 24rpx;
+  background:
+    radial-gradient(ellipse at 8% 20%, rgba(214, 180, 105, 0.16), transparent 52%),
+    linear-gradient(135deg, #151d36, #0b1020);
+  box-shadow: 0 10rpx 26rpx rgba(14, 23, 43, 0.16);
+}
+.dice-entry-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border: 1rpx solid rgba(232, 205, 143, 0.34);
+  border-radius: 18rpx;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 38rpx;
+}
+.dice-entry-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7rpx;
+}
+.dice-entry-title {
+  color: #f2e5c6;
+  font-size: 29rpx;
+  font-weight: 650;
+}
+.dice-entry-sub {
+  color: rgba(226, 211, 177, 0.58);
+  font-size: 22rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dice-entry-go {
+  flex: none;
+  color: #d9ba76;
+  font-size: 23rpx;
+  font-weight: 600;
+}
 .previous-error {
   display: flex;
   align-items: center;
