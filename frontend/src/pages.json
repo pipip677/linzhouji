@@ -51,6 +51,14 @@
       "style": {
         "navigationBarTitleText": "今天吃点甚"
       }
+    },
+    {
+      "path": "modules/dice/pages/index",
+      "style": {
+        "navigationBarTitleText": "吹牛骰子",
+        "navigationBarBackgroundColor": "#ffffff",
+        "backgroundColor": "#080d1f"
+      }
     }
   ],
   "tabBar": {

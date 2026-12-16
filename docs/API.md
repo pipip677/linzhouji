@@ -119,6 +119,12 @@
 
 身份取自 JWT。首次使用时初始化八个默认选项（羊肉面、凉皮、麻辣烫、火锅、烧烤、盖饭、饺子、炒菜），条目删完后保留空清单。每位用户最多保留 16 项，名称去掉首尾空白后须为 1–12 个 Unicode 字符，同一人清单内名称唯一。名称不合法、重名或达到上限时返回 `BAD_REQUEST`。转动时由客户端等概率选中一个格子，至少需要两个条目。
 
+## 4B. 吹牛骰子（dice）
+
+纯端上玩法，**无业务接口、无数据表、无 proto 消息**：每台手机本地摇骰并只在本机展示点数，叫点与开盅在线下完成，因此不存在玩家间点数同步。后端 `internal/modules/dice` 仅实现 `modules.Module`，让 `GET /v1/modules` 下发入口与版本（entryPath `/modules/dice/pages/index`）。
+
+骰子数量 1–6（默认 5）与骰盅皮肤（gold/jade/cinnabar/midnight，默认 gold）保存在本机 storage，key 分别为 `linzhouji_dice_count`、`linzhouji_dice_skin`，脏值回落默认。酒局详情页进行中的房间展示快捷入口，URL 携带 `room=<房号>` 仅用于返回本局，不产生服务端关联。
+
 ## 5. WebSocket
 
 - 握手：`wss://mingli.bond/linzhouji/ws?token=<JWT>`，nginx 需透传

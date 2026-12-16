@@ -25,19 +25,19 @@
           @wheel.prevent="onStackWheel"
         >
             <view
-              v-for="(module, index) in featureModules"
+              v-for="(module, index) in featureCards"
               :key="module.id"
               class="feature-stack-card"
               :class="{ active: featureIndex === index }"
               :style="stackStyle(index)"
             >
               <UiFeatureCard
-                :title="module.id === 'drink' ? '喝酒记分' : '麻将记账'"
-                :eyebrow="module.id === 'drink' ? '好友相聚，轻松开局' : '好友围坐，好牌开场'"
-                :description="module.id === 'drink' ? '每个人的酒账，一眼就明白。' : '输赢记得清，打牌更尽兴。'"
-                :action-text="module.id === 'drink' ? '开一场酒局' : '开一桌麻将'"
-                :note="module.id === 'drink' ? '手动添加成员，或分享给好友加入' : '邀请好友入桌，每一笔输赢都有记录'"
-                :tone="module.id === 'drink' ? 'forest' : 'sage'"
+                :title="module.copy.title"
+                :eyebrow="module.copy.eyebrow"
+                :description="module.copy.description"
+                :action-text="module.copy.actionText"
+                :note="module.copy.note"
+                :tone="module.copy.tone"
                 :focused="featureIndex === index"
                 :preview="featureIndex !== index"
                 :disabled="!module.enabled"
@@ -48,13 +48,18 @@
                     <view class="glass"><view class="glass-liquid" /><view class="glass-line" /></view>
                     <view class="glass-stem" /><view class="glass-foot" /><view class="glass-spark">＋</view>
                   </view>
-                  <view v-else class="mahjong-art">
+                  <view v-else-if="module.id === 'mahjong'" class="mahjong-art">
                     <view class="tile-back" />
                     <view class="tile-front">
                       <view class="tile-line" /><text>發</text>
                       <view class="tile-dots"><view /><view /><view /></view>
                     </view>
                     <view class="tile-spark">＋</view>
+                  </view>
+                  <view v-else class="dice-art">
+                    <view class="dice-cup-mini"><view class="dice-cup-band" /></view>
+                    <view class="mini-die mini-die-one" />
+                    <view class="mini-die mini-die-two" />
                   </view>
                 </template>
               </UiFeatureCard>
@@ -120,7 +125,54 @@ const { ensureLogin, state: authState } = useAuth()
 // 每次冷启动只自动引导一次；用户关掉弹层后本次运行不再打扰，仍可去「我的」页补资料。
 let profilePromptChecked = false
 const featureModules = computed(() =>
-  ['drink', 'mahjong'].flatMap((id) => modules.value.filter((module) => module.id === id)),
+  ['drink', 'mahjong', 'dice'].flatMap((id) => modules.value.filter((module) => module.id === id)),
+)
+interface FeatureCopy {
+  title: string
+  eyebrow: string
+  description: string
+  actionText: string
+  note: string
+  tone: 'forest' | 'sage' | 'midnight'
+}
+const FEATURE_COPY: Record<string, FeatureCopy> = {
+  drink: {
+    title: '喝酒记分',
+    eyebrow: '好友相聚，轻松开局',
+    description: '每个人的酒账，一眼就明白。',
+    actionText: '开一场酒局',
+    note: '手动添加成员，或分享给好友加入',
+    tone: 'forest',
+  },
+  mahjong: {
+    title: '麻将记账',
+    eyebrow: '好友围坐，好牌开场',
+    description: '输赢记得清，打牌更尽兴。',
+    actionText: '开一桌麻将',
+    note: '邀请好友入桌，每一笔输赢都有记录',
+    tone: 'sage',
+  },
+  dice: {
+    title: '吹牛骰子',
+    eyebrow: '酒桌标配，摇盅叫点',
+    description: '每人摇自己的，盖好再开。',
+    actionText: '摇一把骰子',
+    note: '可选 1–6 颗，酒局内也能一键进入',
+    tone: 'midnight',
+  },
+}
+const featureCards = computed(() =>
+  featureModules.value.map((module) => ({
+    ...module,
+    copy: FEATURE_COPY[module.id] ?? {
+      title: module.name,
+      eyebrow: '好友相聚，轻松开局',
+      description: '好玩的聚会玩法都在这里。',
+      actionText: '立即体验',
+      note: '',
+      tone: 'forest' as const,
+    },
+  })),
 )
 const featureIndex = ref(0)
 const dragging = ref(false)
@@ -129,11 +181,12 @@ let touchStart: { x: number; y: number } | null = null
 let suppressClickUntil = 0
 let wheelAt = 0
 const otherModules = computed(() =>
-  modules.value.filter((m) => m.id !== 'drink' && m.id !== 'mahjong'),
+  modules.value.filter((m) => !['drink', 'mahjong', 'dice'].includes(m.id)),
 )
 const MODULE_ENTRY: Record<string, string> = {
   drink: '/pages/room/join',
   mahjong: '/pages/mahjong/index',
+  dice: '/modules/dice/pages/index',
   wheel: '/modules/wheel/pages/index',
 }
 
@@ -477,6 +530,64 @@ onShow(() => {
   right: -6rpx;
   color: #8ba778;
   font-size: 36rpx;
+}
+.dice-art {
+  position: relative;
+  width: 146rpx;
+  height: 176rpx;
+}
+.dice-cup-mini {
+  position: absolute;
+  top: 0;
+  left: 30rpx;
+  width: 88rpx;
+  height: 96rpx;
+  border-radius: 12rpx 12rpx 18rpx 18rpx;
+  background: linear-gradient(90deg, #8a5c1d, #e7c46f 42%, #c59037 78%, #754a13);
+  box-shadow: inset 0 3rpx 0 rgba(255, 240, 183, 0.7), 0 8rpx 14rpx rgba(0, 0, 0, 0.28);
+  transform: rotate(5deg);
+}
+.dice-cup-mini::before {
+  position: absolute;
+  top: -6rpx;
+  left: -3rpx;
+  right: -3rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f4df9c, #a97628);
+  content: '';
+}
+.dice-cup-band {
+  position: absolute;
+  top: 40rpx;
+  left: 0;
+  right: 0;
+  height: 20rpx;
+  background: linear-gradient(180deg, #151a20, #3a3f45);
+}
+.mini-die {
+  position: absolute;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 14rpx;
+  background-color: #fffefa;
+  background-image:
+    radial-gradient(circle at 28% 28%, #24428e 0 5rpx, transparent 6rpx),
+    radial-gradient(circle at 72% 28%, #24428e 0 5rpx, transparent 6rpx),
+    radial-gradient(circle at 50% 50%, #d13b40 0 6rpx, transparent 7rpx),
+    radial-gradient(circle at 28% 72%, #24428e 0 5rpx, transparent 6rpx),
+    radial-gradient(circle at 72% 72%, #24428e 0 5rpx, transparent 6rpx);
+  box-shadow: 0 8rpx 14rpx rgba(0, 0, 0, 0.3);
+}
+.mini-die-one {
+  bottom: 4rpx;
+  left: 10rpx;
+  transform: rotate(-13deg);
+}
+.mini-die-two {
+  right: 4rpx;
+  bottom: 18rpx;
+  transform: rotate(12deg) scale(0.92);
 }
 .section-head {
   margin: 40rpx 0 22rpx;

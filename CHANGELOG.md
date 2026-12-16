@@ -2,6 +2,7 @@
 
 项目变更记录已按日期拆分到 [`changelog/`](changelog/) 目录。
 
+- [2026-12-16 吹牛骰子与骰盅皮肤](changelog/2026-12-16-drink-dice-cup.md)
 - [2026-12-16 我的房间概览调整](changelog/2026-12-16-mine-summary.md)
 - [2026-12-15 今天吃点甚大转盘](changelog/2026-12-15-wheel-lunch-picker.md)
 - [2026-12-15 进入小程序引导补全资料与头像上传诊断](changelog/2026-12-15-profile-completion-prompt.md)
