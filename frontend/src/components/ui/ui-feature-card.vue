@@ -46,8 +46,10 @@ function select() {
 </script>
 
 <style scoped>
+/* 三种主题共享卡片结构；新增主题必须加进这里，否则会丢 padding/圆角/裁切。 */
 .feature-card.forest,
-.feature-card.sage {
+.feature-card.sage,
+.feature-card.midnight {
   --feature-secondary: #bfd7ca;
   position: relative;
   overflow: hidden;
@@ -126,7 +128,8 @@ function select() {
   background: inherit;
   content: '';
 }
-.forest .feature-grip {
+.forest .feature-grip,
+.midnight .feature-grip {
   background: rgba(237, 247, 224, 0.5);
 }
 .feature-top,
