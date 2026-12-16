@@ -82,20 +82,17 @@
       <template v-if="otherModules.length">
         <view class="section-head"><text>更多聚会方式</text></view>
         <view class="tool-grid">
-          <UiCard
-            v-for="m in otherModules"
-            :key="m.id"
-            class="tool-card"
-            @click="openModule(m)"
-          >
-            <text class="tool-title">{{ m.name }}</text>
-            <text class="tool-description">
-              {{ m.enabled ? toolDescription(m.id) : '敬请期待' }}
-            </text>
-            <text class="tool-link">
-              {{ m.enabled ? toolAction(m.id) + ' ↗' : '即将开放' }}
-            </text>
-          </UiCard>
+          <view v-for="m in otherModules" :key="m.id" class="tool-cell">
+            <UiCard class="tool-card" @click="openModule(m)">
+              <text class="tool-title">{{ m.name }}</text>
+              <text class="tool-description">
+                {{ m.enabled ? toolDescription(m.id) : '敬请期待' }}
+              </text>
+              <text class="tool-link">
+                {{ m.enabled ? toolAction(m.id) + ' ↗' : '即将开放' }}
+              </text>
+            </UiCard>
+          </view>
         </view>
       </template>
     </template>
@@ -610,10 +607,14 @@ onShow(() => {
   flex-wrap: wrap;
   gap: 20rpx;
 }
-.tool-card {
+/* 尺寸放在普通 view 上：UiCard 是自定义组件，类会同时落到宿主与内层节点，
+   直接给它 flex-basis + padding 会按 content-box 撑宽，导致两列换行。 */
+.tool-cell {
   flex: 0 0 calc(50% - 10rpx);
   min-width: 0;
-  padding: 28rpx 24rpx;
+}
+.tool-card {
+  width: 100%;
 }
 .tool-title {
   display: block;
