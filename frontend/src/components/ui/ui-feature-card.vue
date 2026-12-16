@@ -31,7 +31,7 @@ const props = withDefaults(
     description: string
     actionText: string
     note?: string
-    tone?: 'forest' | 'sage' | 'midnight'
+    tone?: 'forest' | 'sage'
     disabled?: boolean
     focused?: boolean
     preview?: boolean
@@ -46,10 +46,9 @@ function select() {
 </script>
 
 <style scoped>
-/* 三种主题共享卡片结构；新增主题必须加进这里，否则会丢 padding/圆角/裁切。 */
+/* 两种主题共享卡片结构；新增主题必须加进这里，否则会丢 padding/圆角/裁切。 */
 .feature-card.forest,
-.feature-card.sage,
-.feature-card.midnight {
+.feature-card.sage {
   --feature-secondary: #bfd7ca;
   position: relative;
   overflow: hidden;
@@ -77,15 +76,6 @@ function select() {
   border-color: rgba(255, 255, 255, 0.94);
   box-shadow: inset 0 2rpx 0 #fff, 0 18rpx 46rpx rgba(27, 57, 38, 0.1);
 }
-.feature-card.midnight {
-  --feature-secondary: #c7b78f;
-  color: #f7efdd;
-  background:
-    radial-gradient(ellipse at 82% 18%, rgba(214, 173, 83, 0.18), transparent 48%),
-    linear-gradient(145deg, #1b2542 0%, #0b1124 62%, #080d1c 100%);
-  border-color: rgba(222, 192, 126, 0.38);
-  box-shadow: inset 0 2rpx 0 rgba(255, 244, 206, 0.16), 0 18rpx 46rpx rgba(10, 16, 34, 0.24);
-}
 .feature-card.is-focused {
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.38), inset 0 -1rpx 0 rgba(255, 255, 255, 0.09), 0 22rpx 44rpx rgba(20, 62, 49, 0.19);
 }
@@ -97,10 +87,6 @@ function select() {
 .feature-card.forest.is-preview {
   background: linear-gradient(155deg, #5e8c70, #355c47);
   border-color: #6d927a;
-}
-.feature-card.midnight.is-preview {
-  background: linear-gradient(155deg, #283351, #11182d);
-  border-color: rgba(222, 192, 126, 0.28);
 }
 .is-preview .feature-top,
 .is-preview .feature-main,
@@ -128,8 +114,7 @@ function select() {
   background: inherit;
   content: '';
 }
-.forest .feature-grip,
-.midnight .feature-grip {
+.forest .feature-grip {
   background: rgba(237, 247, 224, 0.5);
 }
 .feature-top,
@@ -153,9 +138,6 @@ function select() {
 }
 .sage .feature-dot {
   background: #729275;
-}
-.midnight .feature-dot {
-  background: #d8b873;
 }
 .feature-arrow {
   color: var(--feature-secondary);
@@ -211,12 +193,6 @@ function select() {
   background: linear-gradient(145deg, #4c8868, #20543d);
   border-color: rgba(229, 248, 232, 0.36);
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.23), 0 6rpx 18rpx rgba(31, 76, 48, 0.12);
-}
-.midnight .feature-action {
-  color: #2c2413;
-  background: linear-gradient(145deg, #f0d99c, #cda554);
-  border-color: rgba(255, 241, 196, 0.62);
-  box-shadow: inset 0 2rpx 0 rgba(255, 250, 226, 0.7), 0 6rpx 18rpx rgba(0, 0, 0, 0.22);
 }
 .feature-note {
   display: block;

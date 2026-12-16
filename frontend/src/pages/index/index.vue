@@ -90,10 +90,10 @@
           >
             <text class="tool-title">{{ m.name }}</text>
             <text class="tool-description">
-              {{ m.enabled ? (m.id === 'wheel' ? '转一下，选今天吃什么' : '和好友一起玩') : '敬请期待' }}
+              {{ m.enabled ? toolDescription(m.id) : '敬请期待' }}
             </text>
             <text class="tool-link">
-              {{ m.enabled ? (m.id === 'wheel' ? '去转盘 ↗' : '去开局 ↗') : '即将开放' }}
+              {{ m.enabled ? toolAction(m.id) + ' ↗' : '即将开放' }}
             </text>
           </UiCard>
         </view>
@@ -133,7 +133,7 @@ interface FeatureCopy {
   description: string
   actionText: string
   note: string
-  tone: 'forest' | 'sage' | 'midnight'
+  tone: 'forest' | 'sage'
 }
 const FEATURE_COPY: Record<string, FeatureCopy> = {
   drink: {
@@ -158,7 +158,7 @@ const FEATURE_COPY: Record<string, FeatureCopy> = {
     description: '每人摇自己的，盖好再开。',
     actionText: '摇一把骰子',
     note: '可选 1–6 颗，酒局内也能一键进入',
-    tone: 'midnight',
+    tone: 'forest',
   },
 }
 const featureCards = computed(() =>
@@ -180,9 +180,20 @@ const dragOffset = ref(0)
 let touchStart: { x: number; y: number } | null = null
 let suppressClickUntil = 0
 let wheelAt = 0
+// 主卡轮播展示三个主推玩法；骰子同时保留在下方全部玩法网格，方便直接找到。
 const otherModules = computed(() =>
-  modules.value.filter((m) => !['drink', 'mahjong', 'dice'].includes(m.id)),
+  modules.value.filter((m) => !['drink', 'mahjong'].includes(m.id)),
 )
+const TOOL_COPY: Record<string, { description: string; action: string }> = {
+  wheel: { description: '转一下，选今天吃什么', action: '去转转盘' },
+  dice: { description: '摇一把，酒桌叫点神器', action: '去摇骰子' },
+}
+function toolDescription(id: string): string {
+  return TOOL_COPY[id]?.description ?? '和好友一起玩'
+}
+function toolAction(id: string): string {
+  return TOOL_COPY[id]?.action ?? '去开局'
+}
 const MODULE_ENTRY: Record<string, string> = {
   drink: '/pages/room/join',
   mahjong: '/pages/mahjong/index',
