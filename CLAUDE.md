@@ -43,6 +43,9 @@
 5. 完成后 push 分支开 PR，**Squash and merge** 回 main，合并后删分支；
    禁止 force push main，rebase 只用 `--force-with-lease`
 6. 迁移只增不改：追加新 SQL 文件，不改已发布迁移；新变量同步 `.env.example`
+7. 多会话状态确认、commit/push、开 PR、轮询 CI 与发布前，必须先读
+   [`.agents/skills/linzhouji-delivery/SKILL.md`](.agents/skills/linzhouji-delivery/SKILL.md)；
+   微信登录/上传与 UI 调整分别读 `linzhouji-wechat-login`、`linzhouji-liquid-ui` skill
 
 ## 变更日志（强制）
 
