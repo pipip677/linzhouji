@@ -41,14 +41,6 @@
           <text>{{ activeRoomCount }}</text>
           <text>进行中</text>
         </view>
-        <view
-          class="summary-item"
-          :class="{ selected: category === 'drink' }"
-          @click="selectSummary('drink')"
-        >
-          <text>{{ countOf('drink') }}</text>
-          <text>喝酒记分</text>
-        </view>
       </UiCard>
       <view class="section-head">
         <text class="section-title">我的房间</text>
@@ -256,8 +248,8 @@ const statusOptions: Array<{ value: RoomStatusFilter; label: string }> = [
   { value: 'active', label: '进行中' },
   { value: 'closed', label: '已结束' },
 ]
-function selectSummary(value: 'all' | 'active' | 'drink') {
-  category.value = value === 'drink' ? 'drink' : 'all'
+function selectSummary(value: 'all' | 'active') {
+  category.value = 'all'
   statusFilter.value = value === 'active' ? 'active' : 'all'
   dateFilter.value = 'all'
   roomQuery.value = ''
