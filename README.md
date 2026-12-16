@@ -34,6 +34,7 @@ linzhouji/
 │   ├── DOMAIN-DRINK.md      # 神木喝酒记分领域规则（业务唯一来源）
 │   ├── ARCHITECTURE.md      # 架构、模块预留机制、实时同步设计
 │   ├── API.md               # HTTP/WS 接口与错误码
+│   ├── MINIPROGRAM-RELEASE-NOTES.md # 面向用户的小程序版本日志与审核简短说明
 │   ├── WORKFLOW.md          # 分支/PR/分层结构/发布的强制流程规定（第 4 节为模块分层）
 │   └── DEPLOY.md            # 测试期 mingli.bond 部署
 ├── CLAUDE.md                # AI 协作常驻指令（WORKFLOW 的精简强制版）
