@@ -12,6 +12,14 @@ export const CUP_OPEN_RATIO = 0.34
 
 const GRAVITY_MS2 = 9.80665
 
+export const DIE_SIZE_RPX = 88
+export const DIE_FOOTPRINT_RPX = DIE_SIZE_RPX + 12
+export const DICE_CENTER_Y_RPX = 400
+export const CUP_COVER_TOP_RPX = 180
+export const CUP_COVER_WIDTH_RPX = 340
+export const CUP_COVER_HEIGHT_RPX = 360
+export const CUP_LIFT_RPX = 215
+
 export const CUP_SKINS = [
   { id: 'gold', name: '流金' },
   { id: 'jade', name: '翡翠' },
@@ -95,42 +103,66 @@ export interface DiePlacement {
 
 // 骰子停在斜俯视桌面上，按数量错落摆放，避免排成一条直线。
 const DIE_PLACEMENTS: Record<number, readonly DiePlacement[]> = {
-  1: [{ x: 0, y: 4, rotate: -7 }],
+  1: [{ x: 0, y: 0, rotate: -5 }],
   2: [
-    { x: -46, y: 14, rotate: -10 },
-    { x: 46, y: -4, rotate: 8 },
+    { x: -42, y: 10, rotate: -8 },
+    { x: 42, y: -4, rotate: 6 },
   ],
   3: [
-    { x: -78, y: 20, rotate: -12 },
-    { x: 2, y: -8, rotate: 7 },
-    { x: 78, y: 22, rotate: -4 },
+    { x: -72, y: 14, rotate: -10 },
+    { x: 0, y: -10, rotate: 6 },
+    { x: 70, y: 18, rotate: -4 },
   ],
   4: [
-    { x: -72, y: 16, rotate: -12 },
-    { x: 12, y: -8, rotate: 6 },
-    { x: 76, y: 22, rotate: 10 },
-    { x: -4, y: 72, rotate: -6 },
+    { x: -54, y: -2, rotate: -8 },
+    { x: 46, y: -8, rotate: 6 },
+    { x: -40, y: 54, rotate: 6 },
+    { x: 58, y: 56, rotate: -6 },
   ],
   5: [
-    { x: -94, y: 18, rotate: -12 },
-    { x: -16, y: -8, rotate: 8 },
-    { x: 62, y: 6, rotate: -5 },
-    { x: -48, y: 72, rotate: 8 },
-    { x: 38, y: 74, rotate: -10 },
+    { x: -76, y: 4, rotate: -10 },
+    { x: -14, y: -12, rotate: 5 },
+    { x: 52, y: -2, rotate: -4 },
+    { x: -46, y: 58, rotate: 6 },
+    { x: 34, y: 62, rotate: -8 },
   ],
   6: [
-    { x: -94, y: 16, rotate: -13 },
-    { x: -18, y: -8, rotate: 6 },
-    { x: 60, y: 4, rotate: -4 },
-    { x: -64, y: 72, rotate: 8 },
-    { x: 12, y: 58, rotate: -9 },
-    { x: 78, y: 76, rotate: 10 },
+    { x: -76, y: -2, rotate: -10 },
+    { x: -12, y: -14, rotate: 5 },
+    { x: 58, y: -4, rotate: -4 },
+    { x: -62, y: 56, rotate: 6 },
+    { x: 4, y: 50, rotate: -7 },
+    { x: 70, y: 58, rotate: 8 },
   ],
 }
 
 export function diePlacements(count: number): readonly DiePlacement[] {
   if (!isValidDiceCount(count)) return DIE_PLACEMENTS[DEFAULT_DICE_COUNT]
   return DIE_PLACEMENTS[count]
+}
+
+export function diceFitUnderClosedCup(count: number): boolean {
+  const halfCup = CUP_COVER_WIDTH_RPX / 2
+  const halfDie = DIE_FOOTPRINT_RPX / 2
+  const cupBottom = CUP_COVER_TOP_RPX + CUP_COVER_HEIGHT_RPX
+  return diePlacements(count).every(({ x, y }) => {
+    const dieTop = DICE_CENTER_Y_RPX + y - halfDie
+    const dieBottom = DICE_CENTER_Y_RPX + y + halfDie
+    return (
+      Math.abs(x) + halfDie <= halfCup &&
+      dieTop >= CUP_COVER_TOP_RPX &&
+      dieBottom <= cupBottom
+    )
+  })
+}
+
+export function diceExposedAfterCupLift(count: number): boolean {
+  const halfDie = DIE_FOOTPRINT_RPX / 2
+  const openBottom =
+    CUP_COVER_TOP_RPX + CUP_COVER_HEIGHT_RPX - CUP_LIFT_RPX
+  return diePlacements(count).every(
+    ({ y }) => DICE_CENTER_Y_RPX + y - halfDie >= openBottom,
+  )
 }
 
 const PIP_POSITIONS: Record<number, number[]> = {
