@@ -6,6 +6,8 @@ import {
   SHAKE_COOLDOWN_MS,
   SHAKE_THRESHOLD_G,
   clampCupOffset,
+  diceExposedAfterCupLift,
+  diceFitUnderClosedCup,
   diePlacements,
   hasPip,
   isShakeGesture,
@@ -88,5 +90,12 @@ describe('吹牛骰子纯逻辑', () => {
       expect(diePlacements(count)).toHaveLength(count)
     }
     expect(diePlacements(99)).toHaveLength(DEFAULT_DICE_COUNT)
+  })
+
+  it('1–6 颗骰子合上骰盅时全部被盖住，抬起后全部露出', () => {
+    for (let count = 1; count <= 6; count++) {
+      expect(diceFitUnderClosedCup(count)).toBe(true)
+      expect(diceExposedAfterCupLift(count)).toBe(true)
+    }
   })
 })

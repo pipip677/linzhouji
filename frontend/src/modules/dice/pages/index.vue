@@ -13,67 +13,67 @@
     </view>
 
     <view class="table">
-      <view class="halo" />
-      <view class="table-plane">
-        <view class="table-inlay" />
-        <view class="table-glint" />
-      </view>
+      <view class="table-stage">
+        <view class="halo" />
+        <view class="table-glow" />
 
-      <view class="cup-shadow" :class="{ lifted: cupOffset < -10 }" />
+        <view class="cup-shadow" :class="{ lifted: cupOffset < -10 }" />
 
-      <view class="dice-layer" :class="{ visible: revealed }">
-        <view
-          v-for="(value, index) in values"
-          :key="index"
-          class="die-slot"
-          :style="dieStyles[index]"
-        >
-          <view class="die-shadow" />
-          <view class="die">
-            <view v-for="cell in 9" :key="cell" class="pip-cell">
-              <view
-                v-if="hasPip(value, cell - 1)"
-                class="pip"
-                :class="{ red: isRedPips(value), large: value === 1 }"
-              />
+        <view class="dice-layer" :class="{ visible: revealed }">
+          <view
+            v-for="(value, index) in values"
+            :key="index"
+            class="die-slot"
+            :style="dieStyles[index]"
+          >
+            <view class="die-shadow" />
+            <view class="die">
+              <view v-for="cell in 9" :key="cell" class="pip-cell">
+                <view
+                  v-if="hasPip(value, cell - 1)"
+                  class="pip"
+                  :class="{ red: isRedPips(value), large: value === 1 }"
+                />
+              </view>
             </view>
           </view>
         </view>
-      </view>
 
-      <view v-if="shaking" class="sound-rings" aria-hidden="true">
-        <view class="sound-ring ring-one" />
-        <view class="sound-ring ring-two" />
-        <view class="sound-ring ring-three" />
-      </view>
+        <view v-if="shaking" class="sound-rings" aria-hidden="true">
+          <view class="sound-ring ring-one" />
+          <view class="sound-ring ring-two" />
+          <view class="sound-ring ring-three" />
+        </view>
 
-      <view
-        class="cup-drag"
-        :class="{ settling: !cupDragging }"
-        :style="cupDragStyle"
-        role="slider"
-        aria-label="拖动骰盅开合"
-        :aria-valuemin="-maxLift"
-        :aria-valuemax="0"
-        :aria-valuenow="cupOffset"
-        :aria-valuetext="cupLifted ? '骰盅已打开' : '骰盅已盖好'"
-        @touchstart.stop="onCupTouchStart"
-        @touchmove.stop.prevent="onCupTouchMove"
-        @touchend.stop="finishCupDrag"
-        @touchcancel.stop="cancelCupDrag"
-      >
-        <view class="cup" :class="[`skin-${skin}`, { shaking }]">
-          <view class="cup-rim">
-            <view class="cup-opening" />
-          </view>
-          <view class="cup-body">
-            <view class="cup-band">
-              <view class="cup-emblem" />
+        <view
+          class="cup-drag"
+          :class="{ settling: !cupDragging }"
+          :style="cupDragStyle"
+          role="slider"
+          aria-label="拖动骰盅开合"
+          :aria-valuemin="-maxLift"
+          :aria-valuemax="0"
+          :aria-valuenow="cupOffset"
+          :aria-valuetext="cupLifted ? '骰盅已打开' : '骰盅已盖好'"
+          @touchstart.stop="onCupTouchStart"
+          @touchmove.stop.prevent="onCupTouchMove"
+          @touchend.stop="finishCupDrag"
+          @touchcancel.stop="cancelCupDrag"
+        >
+          <view class="cup" :class="[`skin-${skin}`, { shaking }]">
+            <view class="cup-body">
+              <view class="cup-band">
+                <view class="cup-emblem" />
+              </view>
+              <view class="cup-shine" />
+              <view class="cup-edge-light" />
             </view>
-            <view class="cup-shine" />
-            <view class="cup-edge-light" />
+            <view class="cup-lip" />
+            <view class="cup-lid">
+              <view class="cup-lid-bezel" />
+              <view class="cup-lid-highlight" />
+            </view>
           </view>
-          <view class="cup-foot" />
         </view>
       </view>
     </view>
@@ -160,6 +160,7 @@ import { computed, ref } from 'vue'
 import UiButton from '@/components/ui/ui-button.vue'
 import UiSheet from '@/components/ui/ui-sheet.vue'
 import {
+  CUP_LIFT_RPX,
   CUP_SKINS,
   DICE_COUNT_KEY,
   DICE_SKIN_KEY,
@@ -195,7 +196,7 @@ const revealed = ref(false)
 const cupLifted = ref(false)
 const cupDragging = ref(false)
 const cupOffset = ref(0)
-const maxLift = ref(95)
+const maxLift = ref(CUP_LIFT_RPX / 2)
 const rpxUnit = ref(0.5)
 const showSettings = ref(false)
 const roomCode = ref('')
@@ -383,11 +384,14 @@ function backToRoom() {
 
 onLoad((query) => {
   try {
-    rpxUnit.value = uni.upx2px(1)
-    maxLift.value = uni.upx2px(190)
+    // H5 的 upx2px(1) 会把亚像素结果取整成 1px，用 100rpx 取样再除回比例。
+    const unit = uni.upx2px(100) / 100
+    if (!Number.isFinite(unit) || unit <= 0) throw new RangeError('rpx 比例无效')
+    rpxUnit.value = unit
+    maxLift.value = CUP_LIFT_RPX * unit
   } catch {
     rpxUnit.value = 0.5
-    maxLift.value = 95
+    maxLift.value = CUP_LIFT_RPX * 0.5
   }
   diceCount.value = normalizeDiceCount(uni.getStorageSync(DICE_COUNT_KEY))
   draftCount.value = diceCount.value
@@ -500,67 +504,53 @@ onUnload(() => {
 .table {
   position: relative;
   flex: 1;
-  min-height: 780rpx;
-  margin-top: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 730rpx;
+  margin-top: 4rpx;
+}
+/* 骰盅与骰子共用固定坐标系，页面变高时整组居中，不会相互错位。 */
+.table-stage {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 730rpx;
 }
 .halo {
   position: absolute;
   top: 350rpx;
   left: 50%;
-  width: 650rpx;
-  height: 440rpx;
+  width: 600rpx;
+  height: 460rpx;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(225, 184, 94, 0.17), transparent 67%);
+  background: radial-gradient(ellipse, rgba(225, 184, 94, 0.16), transparent 67%);
   pointer-events: none;
 }
-/* 斜上方俯视的桌面：用椭圆、透视压缩和内圈高光建立俯看角度。 */
-.table-plane {
+.table-glow {
   position: absolute;
-  top: 310rpx;
+  top: 292rpx;
   left: 50%;
-  width: 690rpx;
-  height: 430rpx;
-  transform: translateX(-50%) rotate(-5deg) scaleY(0.6);
-  border: 2rpx solid rgba(219, 185, 111, 0.27);
+  width: 670rpx;
+  height: 470rpx;
+  transform: translateX(-50%) scaleY(0.56);
   border-radius: 50%;
   background:
-    radial-gradient(ellipse at 48% 44%, rgba(72, 95, 139, 0.38), transparent 48%),
-    radial-gradient(ellipse at 50% 54%, rgba(27, 39, 72, 0.92) 0%, rgba(11, 18, 38, 0.75) 64%, rgba(6, 10, 23, 0.12) 76%);
-  box-shadow:
-    inset 0 0 0 18rpx rgba(205, 172, 101, 0.04),
-    inset 0 22rpx 45rpx rgba(115, 143, 194, 0.1),
-    0 36rpx 70rpx rgba(0, 0, 0, 0.42);
-}
-.table-inlay {
-  position: absolute;
-  top: 42rpx;
-  right: 70rpx;
-  bottom: 42rpx;
-  left: 70rpx;
-  border: 2rpx solid rgba(220, 189, 118, 0.13);
-  border-radius: 50%;
-}
-.table-glint {
-  position: absolute;
-  top: 58rpx;
-  left: 180rpx;
-  width: 280rpx;
-  height: 44rpx;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent, rgba(214, 229, 255, 0.12), transparent);
+    radial-gradient(ellipse at 50% 43%, rgba(77, 103, 161, 0.34) 0%, rgba(34, 49, 91, 0.17) 46%, transparent 72%);
+  pointer-events: none;
 }
 
 .cup-shadow {
   position: absolute;
-  top: 472rpx;
+  top: 478rpx;
   left: 50%;
-  z-index: 2;
-  width: 430rpx;
-  height: 150rpx;
+  z-index: 3;
+  width: 396rpx;
+  height: 134rpx;
   transform: translateX(-50%) scaleY(0.74);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.38) 48%, transparent 74%);
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.4) 48%, transparent 74%);
   opacity: 0.72;
   transition: transform 300ms ease, opacity 300ms ease;
   pointer-events: none;
@@ -586,7 +576,7 @@ onUnload(() => {
 }
 .die-slot {
   position: absolute;
-  top: 57%;
+  top: 400rpx;
   left: 50%;
   width: 88rpx;
   height: 88rpx;
@@ -653,7 +643,7 @@ onUnload(() => {
 
 .sound-rings {
   position: absolute;
-  top: 352rpx;
+  top: 360rpx;
   left: 50%;
   z-index: 5;
   width: 450rpx;
@@ -698,15 +688,15 @@ onUnload(() => {
   }
 }
 
-/* ---------- 骰盅：斜俯视下可见宽椭圆杯口、杯壁与底座 ---------- */
+/* ---------- 骰盅：闭合金属盖、桶身与底沿连成一体 ---------- */
 .cup-drag {
   position: absolute;
-  top: 150rpx;
+  top: 180rpx;
   left: 50%;
   z-index: 6;
-  width: 390rpx;
-  height: 424rpx;
-  margin-left: -195rpx;
+  width: 340rpx;
+  height: 360rpx;
+  margin-left: -170rpx;
   touch-action: none;
   user-select: none;
 }
@@ -717,7 +707,7 @@ onUnload(() => {
   position: relative;
   width: 100%;
   height: 100%;
-  transform-origin: 50% 84%;
+  transform-origin: 50% 88%;
 }
 .cup.shaking {
   animation: cup-shake 900ms ease-in-out both;
@@ -748,113 +738,135 @@ onUnload(() => {
 }
 .cup-body {
   position: absolute;
-  top: 54rpx;
-  right: 8rpx;
-  bottom: 24rpx;
-  left: 8rpx;
-  overflow: hidden;
-  border-radius: 44% 44% 41% 41% / 10% 10% 16% 16%;
+  top: 50rpx;
+  right: 4rpx;
+  bottom: 22rpx;
+  left: 4rpx;
+  border-radius: 43% 43% 39% 39% / 9% 9% 12% 12%;
   background:
     linear-gradient(90deg,
-      rgba(30, 17, 3, 0.62) 0%,
+      rgba(29, 16, 3, 0.66) 0%,
       rgba(255, 255, 255, 0.04) 18%,
-      rgba(255, 255, 255, 0.42) 35%,
+      rgba(255, 255, 255, 0.44) 34%,
       rgba(255, 255, 255, 0.05) 48%,
-      rgba(255, 255, 255, 0.18) 64%,
-      rgba(25, 13, 2, 0.25) 84%,
-      rgba(18, 9, 2, 0.68) 100%),
-    linear-gradient(180deg, var(--cup-light) 0%, var(--cup-mid) 15%, var(--cup-mid) 61%, var(--cup-dark) 88%, var(--cup-deep) 100%);
+      rgba(255, 255, 255, 0.16) 64%,
+      rgba(25, 13, 2, 0.23) 82%,
+      rgba(16, 8, 2, 0.7) 100%),
+    linear-gradient(180deg,
+      var(--cup-light) 0%,
+      var(--cup-mid) 16%,
+      var(--cup-mid) 62%,
+      var(--cup-dark) 87%,
+      var(--cup-deep) 100%);
   box-shadow:
-    inset 0 12rpx 18rpx rgba(255, 248, 214, 0.35),
-    inset 0 -30rpx 38rpx rgba(31, 16, 2, 0.45),
-    inset 4rpx 0 10rpx rgba(255, 255, 255, 0.15),
-    inset -5rpx 0 12rpx rgba(0, 0, 0, 0.28),
-    0 30rpx 48rpx rgba(0, 0, 0, 0.46);
-}
-.cup-rim {
-  position: absolute;
-  top: 0;
-  right: 8rpx;
-  left: 8rpx;
-  z-index: 2;
-  height: 126rpx;
-  border: 4rpx solid rgba(255, 246, 214, 0.72);
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-light), var(--cup-mid) 58%, var(--cup-dark));
-  box-shadow:
-    inset 0 3rpx 5rpx rgba(255, 255, 255, 0.64),
-    0 10rpx 18rpx rgba(0, 0, 0, 0.35);
-}
-.cup-opening {
-  position: absolute;
-  top: 15rpx;
-  right: 18rpx;
-  bottom: 19rpx;
-  left: 18rpx;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 62%, #040916 0%, #091326 53%, #1c2b47 100%);
-  box-shadow:
-    inset 0 11rpx 19rpx rgba(0, 0, 0, 0.76),
-    inset 0 -4rpx 6rpx rgba(255, 225, 168, 0.14),
-    0 2rpx 2rpx rgba(255, 255, 255, 0.2);
+    inset 10rpx 0 14rpx rgba(255, 250, 224, 0.22),
+    inset -12rpx 0 20rpx rgba(13, 6, 1, 0.46),
+    inset 0 -28rpx 36rpx rgba(28, 14, 2, 0.34);
 }
 .cup-band {
   position: absolute;
-  top: 182rpx;
-  right: 0;
-  left: 0;
-  z-index: 1;
+  top: 102rpx;
+  right: -2rpx;
+  left: -2rpx;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 74rpx;
-  border-radius: 48% / 9rpx;
+  height: 64rpx;
+  border-radius: 48% / 50%;
   background: linear-gradient(180deg, var(--band-a) 0%, var(--band-b) 46%, var(--band-c) 100%);
   border-top: 1rpx solid rgba(255, 255, 255, 0.16);
   border-bottom: 1rpx solid rgba(0, 0, 0, 0.5);
   box-shadow:
-    0 6rpx 12rpx rgba(0, 0, 0, 0.34),
+    0 5rpx 10rpx rgba(0, 0, 0, 0.32),
     inset 0 2rpx 3rpx rgba(255, 255, 255, 0.14);
 }
 .cup-emblem {
-  width: 24rpx;
-  height: 24rpx;
+  width: 20rpx;
+  height: 20rpx;
   border: 2rpx solid var(--emblem);
-  border-radius: 4rpx;
+  border-radius: 3rpx;
   transform: rotate(45deg);
   box-shadow: 0 0 12rpx rgba(240, 210, 140, 0.3);
 }
 .cup-shine {
   position: absolute;
-  top: 54rpx;
-  left: 60rpx;
-  width: 40rpx;
-  height: 236rpx;
+  top: 26rpx;
+  left: 46rpx;
+  width: 34rpx;
+  height: 192rpx;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--cup-shine), transparent 86%);
   transform: rotate(3deg);
 }
 .cup-edge-light {
   position: absolute;
-  top: 82rpx;
-  right: 46rpx;
-  width: 14rpx;
-  height: 190rpx;
+  top: 42rpx;
+  right: 38rpx;
+  width: 12rpx;
+  height: 164rpx;
   border-radius: 50%;
   background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.24) 44%, transparent);
 }
-.cup-foot {
+.cup-lip {
   position: absolute;
-  right: 28rpx;
+  right: 10rpx;
   bottom: 0;
-  left: 28rpx;
-  z-index: 1;
-  height: 66rpx;
+  left: 10rpx;
+  z-index: 3;
+  height: 62rpx;
+  border: 2rpx solid rgba(255, 244, 201, 0.38);
   border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-dark), var(--cup-deep));
+  background: linear-gradient(180deg, var(--cup-mid) 0%, var(--cup-dark) 56%, var(--cup-deep) 100%);
   box-shadow:
-    inset 0 4rpx 8rpx rgba(255, 255, 255, 0.12),
-    0 18rpx 24rpx rgba(0, 0, 0, 0.42);
+    inset 0 8rpx 14rpx rgba(255, 255, 255, 0.17),
+    inset 0 -7rpx 12rpx rgba(0, 0, 0, 0.34),
+    0 16rpx 28rpx rgba(0, 0, 0, 0.44);
+}
+.cup-lid {
+  position: absolute;
+  top: 0;
+  right: 4rpx;
+  left: 4rpx;
+  z-index: 4;
+  height: 110rpx;
+  border: 3rpx solid rgba(255, 244, 204, 0.58);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 48% 38%,
+    var(--cup-light) 0%,
+    var(--cup-mid) 46%,
+    var(--cup-dark) 86%,
+    var(--cup-deep) 100%);
+  box-shadow:
+    inset 0 6rpx 10rpx rgba(255, 255, 255, 0.46),
+    inset 0 -12rpx 20rpx rgba(35, 19, 2, 0.36),
+    0 8rpx 14rpx rgba(0, 0, 0, 0.28);
+}
+.cup-lid-bezel {
+  position: absolute;
+  top: 17rpx;
+  right: 25rpx;
+  bottom: 22rpx;
+  left: 25rpx;
+  border: 2rpx solid rgba(255, 250, 225, 0.28);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 48% 42%,
+    var(--cup-light) 0%,
+    var(--cup-mid) 62%,
+    var(--cup-dark) 100%);
+  box-shadow:
+    inset 0 4rpx 8rpx rgba(255, 255, 255, 0.26),
+    inset 0 -6rpx 10rpx rgba(0, 0, 0, 0.22);
+}
+.cup-lid-highlight {
+  position: absolute;
+  top: 18rpx;
+  left: 72rpx;
+  width: 104rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.62), transparent);
+  transform: rotate(-3deg);
 }
 
 .skin-gold,
