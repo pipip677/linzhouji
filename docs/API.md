@@ -125,6 +125,8 @@
 
 骰子数量 1–6（默认 5）与骰盅皮肤（gold/jade/cinnabar/midnight，默认 gold）保存在本机 storage，key 分别为 `linzhouji_dice_count`、`linzhouji_dice_skin`，脏值回落默认。酒局详情页进行中的房间展示快捷入口，URL 携带 `room=<房号>` 仅用于返回本局，不产生服务端关联。
 
+页面使用手机加速度计检测晃动并触发摇骰，同时保留中央摇骰按钮作为无传感器或未授权时的操作方式；摇动时播放本地音效 `static/audio/dice-rattle.mp3`。骰子落定后，用户按住骰盅向上拖动开盅、向下拖动盖好，不提供独立的开盅按钮。视角为斜上方俯视桌面，骰子与骰盅只在端上渲染。
+
 ## 5. WebSocket
 
 - 握手：`wss://mingli.bond/linzhouji/ws?token=<JWT>`，nginx 需透传

@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CUP_OPEN_RATIO,
   DEFAULT_CUP_SKIN,
   DEFAULT_DICE_COUNT,
+  SHAKE_COOLDOWN_MS,
+  SHAKE_THRESHOLD_G,
+  clampCupOffset,
+  diePlacements,
   hasPip,
+  isShakeGesture,
   isRedPips,
   normalizeCupSkin,
   normalizeDiceCount,
   rollDice,
+  shouldOpenCup,
 } from './dice'
 
 describe('吹牛骰子纯逻辑', () => {
@@ -51,5 +58,35 @@ describe('吹牛骰子纯逻辑', () => {
     expect(isRedPips(1)).toBe(true)
     expect(isRedPips(4)).toBe(true)
     expect(isRedPips(5)).toBe(false)
+  })
+
+  it('手机晃动超过阈值后触发，冷却时间内不重复启动', () => {
+    const firstShakeAt = SHAKE_COOLDOWN_MS + 100
+    expect(isShakeGesture(1, 0, 0, 0, firstShakeAt)).toBe(false)
+    expect(isShakeGesture(1, 1.5, 0, 0, firstShakeAt)).toBe(true)
+    expect(isShakeGesture(9.8, 15, 0, 0, firstShakeAt)).toBe(true)
+    expect(
+      isShakeGesture(1, 1.5, 0, firstShakeAt, firstShakeAt + SHAKE_COOLDOWN_MS - 1),
+    ).toBe(false)
+    expect(
+      isShakeGesture(1, 1.5, 0, firstShakeAt, firstShakeAt + SHAKE_COOLDOWN_MS),
+    ).toBe(true)
+    expect(isShakeGesture(Number.NaN, 0, 0, 0, 10)).toBe(false)
+  })
+
+  it('骰盅只能向上跟随手指拖动，松手后按上拉幅度开合', () => {
+    expect(clampCupOffset(0, -30, 120)).toBe(-30)
+    expect(clampCupOffset(-30, -120, 120)).toBe(-120)
+    expect(clampCupOffset(-30, 80, 120)).toBe(0)
+    expect(shouldOpenCup(-120 * CUP_OPEN_RATIO, 120)).toBe(true)
+    expect(shouldOpenCup(-10, 120)).toBe(false)
+    expect(shouldOpenCup(-120, 0)).toBe(false)
+  })
+
+  it('1–6 颗骰子都有对应的错落桌面位置', () => {
+    for (let count = 1; count <= 6; count++) {
+      expect(diePlacements(count)).toHaveLength(count)
+    }
+    expect(diePlacements(99)).toHaveLength(DEFAULT_DICE_COUNT)
   })
 })

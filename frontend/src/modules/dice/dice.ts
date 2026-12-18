@@ -6,6 +6,11 @@ export const MAX_DICE_COUNT = 6
 export const DEFAULT_DICE_COUNT = 5
 export const DICE_COUNT_KEY = 'linzhouji_dice_count'
 export const DICE_SKIN_KEY = 'linzhouji_dice_skin'
+export const SHAKE_THRESHOLD_G = 1.65
+export const SHAKE_COOLDOWN_MS = 1000
+export const CUP_OPEN_RATIO = 0.34
+
+const GRAVITY_MS2 = 9.80665
 
 export const CUP_SKINS = [
   { id: 'gold', name: '流金' },
@@ -48,6 +53,84 @@ export function rollDice(
     // 防御注入的随机函数返回 1 或越界值。
     return Math.min(6, Math.max(1, value))
   })
+}
+
+// 手机传感器在不同平台分别返回 g 或 m/s²，先统一成 g 再判断晃动强度。
+export function shakeMagnitudeG(x: number, y: number, z: number): number {
+  const magnitude = Math.hypot(x, y, z)
+  if (!Number.isFinite(magnitude)) return 0
+  return magnitude > 4 ? magnitude / GRAVITY_MS2 : magnitude
+}
+
+export function isShakeGesture(
+  x: number,
+  y: number,
+  z: number,
+  lastTriggeredAt: number,
+  now: number,
+): boolean {
+  return (
+    shakeMagnitudeG(x, y, z) >= SHAKE_THRESHOLD_G &&
+    now - lastTriggeredAt >= SHAKE_COOLDOWN_MS
+  )
+}
+
+export function clampCupOffset(
+  startOffset: number,
+  fingerDelta: number,
+  maxLift: number,
+): number {
+  return Math.max(-maxLift, Math.min(0, startOffset + fingerDelta))
+}
+
+export function shouldOpenCup(offset: number, maxLift: number): boolean {
+  return maxLift > 0 && offset <= -maxLift * CUP_OPEN_RATIO
+}
+
+export interface DiePlacement {
+  x: number
+  y: number
+  rotate: number
+}
+
+// 骰子停在斜俯视桌面上，按数量错落摆放，避免排成一条直线。
+const DIE_PLACEMENTS: Record<number, readonly DiePlacement[]> = {
+  1: [{ x: 0, y: 4, rotate: -7 }],
+  2: [
+    { x: -46, y: 14, rotate: -10 },
+    { x: 46, y: -4, rotate: 8 },
+  ],
+  3: [
+    { x: -78, y: 20, rotate: -12 },
+    { x: 2, y: -8, rotate: 7 },
+    { x: 78, y: 22, rotate: -4 },
+  ],
+  4: [
+    { x: -72, y: 16, rotate: -12 },
+    { x: 12, y: -8, rotate: 6 },
+    { x: 76, y: 22, rotate: 10 },
+    { x: -4, y: 72, rotate: -6 },
+  ],
+  5: [
+    { x: -94, y: 18, rotate: -12 },
+    { x: -16, y: -8, rotate: 8 },
+    { x: 62, y: 6, rotate: -5 },
+    { x: -48, y: 72, rotate: 8 },
+    { x: 38, y: 74, rotate: -10 },
+  ],
+  6: [
+    { x: -94, y: 16, rotate: -13 },
+    { x: -18, y: -8, rotate: 6 },
+    { x: 60, y: 4, rotate: -4 },
+    { x: -64, y: 72, rotate: 8 },
+    { x: 12, y: 58, rotate: -9 },
+    { x: 78, y: 76, rotate: 10 },
+  ],
+}
+
+export function diePlacements(count: number): readonly DiePlacement[] {
+  if (!isValidDiceCount(count)) return DIE_PLACEMENTS[DEFAULT_DICE_COUNT]
+  return DIE_PLACEMENTS[count]
 }
 
 const PIP_POSITIONS: Record<number, number[]> = {
