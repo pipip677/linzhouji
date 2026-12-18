@@ -14,53 +14,91 @@
 
     <view class="table">
       <view class="halo" />
-      <view class="cup" :class="[`skin-${skin}`, { shaking, lifted: diceVisible }]">
-        <view class="cup-band">
-          <view class="cup-emblem" />
-        </view>
-        <view class="cup-shine" />
-        <view class="cup-glow" />
+      <view class="table-plane">
+        <view class="table-inlay" />
+        <view class="table-glint" />
       </view>
 
-      <view class="dice-row" :class="{ visible: diceVisible }">
+      <view class="cup-shadow" :class="{ lifted: cupOffset < -10 }" />
+
+      <view class="dice-layer" :class="{ visible: revealed }">
         <view
           v-for="(value, index) in values"
           :key="index"
-          class="die"
-          :style="{ transform: `rotate(${tilts[index % tilts.length]}deg)` }"
+          class="die-slot"
+          :style="dieStyles[index]"
         >
-          <view v-for="cell in 9" :key="cell" class="pip-cell">
-            <view
-              v-if="hasPip(value, cell - 1)"
-              class="pip"
-              :class="{ red: isRedPips(value), large: value === 1 }"
-            />
+          <view class="die-shadow" />
+          <view class="die">
+            <view v-for="cell in 9" :key="cell" class="pip-cell">
+              <view
+                v-if="hasPip(value, cell - 1)"
+                class="pip"
+                :class="{ red: isRedPips(value), large: value === 1 }"
+              />
+            </view>
           </view>
+        </view>
+      </view>
+
+      <view v-if="shaking" class="sound-rings" aria-hidden="true">
+        <view class="sound-ring ring-one" />
+        <view class="sound-ring ring-two" />
+        <view class="sound-ring ring-three" />
+      </view>
+
+      <view
+        class="cup-drag"
+        :class="{ settling: !cupDragging }"
+        :style="cupDragStyle"
+        role="slider"
+        aria-label="拖动骰盅开合"
+        :aria-valuemin="-maxLift"
+        :aria-valuemax="0"
+        :aria-valuenow="cupOffset"
+        :aria-valuetext="cupLifted ? '骰盅已打开' : '骰盅已盖好'"
+        @touchstart.stop="onCupTouchStart"
+        @touchmove.stop.prevent="onCupTouchMove"
+        @touchend.stop="finishCupDrag"
+        @touchcancel.stop="cancelCupDrag"
+      >
+        <view class="cup" :class="[`skin-${skin}`, { shaking }]">
+          <view class="cup-rim">
+            <view class="cup-opening" />
+          </view>
+          <view class="cup-body">
+            <view class="cup-band">
+              <view class="cup-emblem" />
+            </view>
+            <view class="cup-shine" />
+            <view class="cup-edge-light" />
+          </view>
+          <view class="cup-foot" />
         </view>
       </view>
     </view>
 
     <view class="result-line" aria-live="polite">
       <text v-if="shaking">骰盅摇动中…</text>
-      <text v-else-if="diceVisible">{{ diceCount }} 颗已落定，看完记得盖好</text>
-      <text v-else-if="revealed">已盖好，点「看骰」只有你自己能看</text>
-      <text v-else>盅已备好，摇一把</text>
+      <text v-else-if="revealed && !cupLifted">
+        {{ diceCount }} 颗已落定，向上拖动骰盅查看
+      </text>
+      <text v-else-if="cupLifted">看完向下拖动骰盅盖好</text>
+      <text v-else>摇一摇手机，或点下方骰子开摇</text>
     </view>
 
     <view class="controls">
-      <view class="side-control">
-        <button
-          class="round-button"
-          :disabled="!revealed || shaking"
-          :aria-label="covered ? '看骰子' : '盖好骰子'"
-          @click="toggleCover"
-        >{{ covered ? '看' : '盖' }}</button>
-        <text class="control-label">{{ covered ? '看骰' : '盖好' }}</text>
+      <view class="drag-guide" :class="{ active: revealed && !cupLifted }">
+        <view class="drag-arrow">↕</view>
+        <text class="control-label">拖动骰盅</text>
       </view>
 
-      <button class="shake-button" :disabled="shaking" @click="roll">
-        <text class="shake-text">{{ shaking ? '…' : revealed ? '再摇' : '摇' }}</text>
-      </button>
+      <view class="shake-control">
+        <button class="shake-button" :disabled="shaking" @click="roll">
+          <text class="shake-text">{{ shaking ? '…' : revealed ? '再摇' : '摇' }}</text>
+        </button>
+        <text class="shake-caption">{{ shaking ? '正在摇骰' : '手机摇一摇也可以' }}</text>
+      </view>
 
       <view class="side-control">
         <button
@@ -73,7 +111,7 @@
       </view>
     </view>
 
-    <text class="footer-tip">每人一部手机，摇完盖好，再轮流叫点</text>
+    <text class="footer-tip">每台手机独立摇骰，盖好后轮流叫点</text>
 
     <UiSheet
       v-if="showSettings"
@@ -110,14 +148,14 @@
           <text class="skin-name">{{ item.name }}</text>
         </button>
       </view>
-      <text class="settings-note">切换骰子数量会收起当前点数，需要重新摇。</text>
+      <text class="settings-note">切换骰子数量会自动盖好骰盅，需要重新摇。</text>
       <UiButton @click="applySettings">完成</UiButton>
     </UiSheet>
   </view>
 </template>
 
 <script setup lang="ts">
-import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import UiButton from '@/components/ui/ui-button.vue'
 import UiSheet from '@/components/ui/ui-sheet.vue'
@@ -126,16 +164,26 @@ import {
   DICE_COUNT_KEY,
   DICE_SKIN_KEY,
   MAX_DICE_COUNT,
+  clampCupOffset,
+  diePlacements,
   hasPip,
   isRedPips,
+  isShakeGesture,
   normalizeCupSkin,
   normalizeDiceCount,
   rollDice,
+  shouldOpenCup,
   type CupSkin,
 } from '../dice'
 
 const maxCount = MAX_DICE_COUNT
-const tilts = [-12, 7, -4, 11, -8, 5]
+
+type TouchPoint = { clientX: number; clientY: number }
+type TouchEventLike = {
+  touches?: TouchPoint[]
+  changedTouches?: TouchPoint[]
+}
+type AccelerometerEvent = { x: number; y: number; z: number }
 
 const diceCount = ref(5)
 const draftCount = ref(5)
@@ -144,41 +192,157 @@ const draftSkin = ref<CupSkin>('gold')
 const values = ref<number[]>([])
 const shaking = ref(false)
 const revealed = ref(false)
-const covered = ref(false)
+const cupLifted = ref(false)
+const cupDragging = ref(false)
+const cupOffset = ref(0)
+const maxLift = ref(95)
+const rpxUnit = ref(0.5)
 const showSettings = ref(false)
 const roomCode = ref('')
-let shakeTimer: ReturnType<typeof setTimeout> | undefined
 
-const diceVisible = computed(() => revealed.value && !covered.value && !shaking.value)
+let shakeTimer: ReturnType<typeof setTimeout> | undefined
+let cupStartY = 0
+let cupStartOffset = 0
+let sensorRunning = false
+let lastShakeAt = 0
+let rattleAudio: ReturnType<typeof uni.createInnerAudioContext> | null = null
+
+const cupDragStyle = computed(() => ({
+  transform: `translate3d(0, ${cupOffset.value.toFixed(1)}px, 0)`,
+}))
+
+const dieStyles = computed(() =>
+  diePlacements(values.value.length).map((placement) => ({
+    transform:
+      `translate(-50%, -50%) ` +
+      `translate(${(placement.x * rpxUnit.value).toFixed(1)}px, ` +
+      `${(placement.y * rpxUnit.value).toFixed(1)}px) ` +
+      `rotate(${placement.rotate}deg)`,
+  })),
+)
 
 function resetRoll() {
   values.value = []
   revealed.value = false
-  covered.value = false
+  cupLifted.value = false
+  cupDragging.value = false
+  cupOffset.value = 0
+}
+
+function initAudio() {
+  if (rattleAudio) return
+  try {
+    const audio = uni.createInnerAudioContext()
+    audio.src = '/static/audio/dice-rattle.mp3'
+    audio.volume = 0.78
+    audio.obeyMuteSwitch = true
+    rattleAudio = audio
+  } catch {
+    rattleAudio = null
+  }
+}
+
+function playRattleSound() {
+  if (!rattleAudio) return
+  try {
+    rattleAudio.stop()
+    rattleAudio.seek(0)
+    rattleAudio.play()
+  } catch {
+    // 音频设备不可用时继续静默摇骰
+  }
 }
 
 function roll() {
-  if (shaking.value) return
+  if (shaking.value || showSettings.value) return
   if (shakeTimer) clearTimeout(shakeTimer)
+  resetRoll()
   shaking.value = true
-  revealed.value = false
-  covered.value = false
+  playRattleSound()
   shakeTimer = setTimeout(() => {
     values.value = rollDice(diceCount.value)
     shaking.value = false
     revealed.value = true
-    covered.value = false
     try {
       uni.vibrateShort({})
     } catch {
       // 不支持震动的平台静默忽略
     }
-  }, 850)
+  }, 900)
 }
 
-function toggleCover() {
-  if (!revealed.value || shaking.value) return
-  covered.value = !covered.value
+function onCupTouchStart(event: Event) {
+  if (!revealed.value || shaking.value || showSettings.value) return
+  const touch = (event as TouchEventLike).touches?.[0]
+  if (!touch) return
+  cupDragging.value = true
+  cupStartY = touch.clientY
+  cupStartOffset = cupOffset.value
+}
+
+function onCupTouchMove(event: Event) {
+  if (!cupDragging.value) return
+  const touch = (event as TouchEventLike).touches?.[0]
+  if (!touch) return
+  cupOffset.value = clampCupOffset(
+    cupStartOffset,
+    touch.clientY - cupStartY,
+    maxLift.value,
+  )
+}
+
+function finishCupDrag() {
+  if (!cupDragging.value) return
+  cupDragging.value = false
+  cupLifted.value = shouldOpenCup(cupOffset.value, maxLift.value)
+  cupOffset.value = cupLifted.value ? -maxLift.value : 0
+}
+
+function cancelCupDrag() {
+  if (!cupDragging.value) return
+  cupDragging.value = false
+  cupOffset.value = cupLifted.value ? -maxLift.value : 0
+}
+
+function handleAccelerometer(event: AccelerometerEvent) {
+  if (showSettings.value || cupDragging.value) return
+  const now = Date.now()
+  if (!isShakeGesture(event.x, event.y, event.z, lastShakeAt, now)) return
+  lastShakeAt = now
+  roll()
+}
+
+function startShakeSensor() {
+  if (sensorRunning) return
+  try {
+    uni.onAccelerometerChange(handleAccelerometer)
+    uni.startAccelerometer({
+      interval: 'game',
+      fail: () => {
+        sensorRunning = false
+        try {
+          uni.offAccelerometerChange(handleAccelerometer)
+        } catch {
+          // 部分平台失败时没有可解绑的监听
+        }
+      },
+    })
+    sensorRunning = true
+  } catch {
+    sensorRunning = false
+  }
+}
+
+function stopShakeSensor() {
+  if (!sensorRunning) return
+  try {
+    uni.stopAccelerometer({})
+    uni.offAccelerometerChange(handleAccelerometer)
+  } catch {
+    // 页面退出时传感器可能已被系统停止
+  } finally {
+    sensorRunning = false
+  }
 }
 
 function openSettings() {
@@ -218,16 +382,42 @@ function backToRoom() {
 }
 
 onLoad((query) => {
+  try {
+    rpxUnit.value = uni.upx2px(1)
+    maxLift.value = uni.upx2px(190)
+  } catch {
+    rpxUnit.value = 0.5
+    maxLift.value = 95
+  }
   diceCount.value = normalizeDiceCount(uni.getStorageSync(DICE_COUNT_KEY))
   draftCount.value = diceCount.value
   skin.value = normalizeCupSkin(uni.getStorageSync(DICE_SKIN_KEY))
   draftSkin.value = skin.value
   const room = String(query?.room ?? '').trim().toUpperCase()
   if (room) roomCode.value = room.slice(0, 12)
+  initAudio()
+})
+
+onShow(() => {
+  startShakeSensor()
+})
+
+onHide(() => {
+  stopShakeSensor()
 })
 
 onUnload(() => {
+  stopShakeSensor()
   if (shakeTimer) clearTimeout(shakeTimer)
+  if (rattleAudio) {
+    try {
+      rattleAudio.stop()
+      rattleAudio.destroy()
+    } catch {
+      // 忽略退出时的音频销毁异常
+    }
+    rattleAudio = null
+  }
 })
 </script>
 
@@ -236,38 +426,36 @@ onUnload(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  /* H5 的原生导航栏占据 --window-top；小程序里该变量为 0，避免整页高出一屏。 */
   min-height: calc(100vh - var(--window-top, 0px));
-  padding: 26rpx 34rpx calc(34rpx + env(safe-area-inset-bottom));
+  padding: 24rpx 34rpx calc(30rpx + env(safe-area-inset-bottom));
   overflow: hidden;
   color: #f5eddc;
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(40, 55, 96, 0.72), transparent 58%),
-    linear-gradient(168deg, #10172e 0%, #0a0f21 52%, #070b18 100%);
+    radial-gradient(ellipse at 50% 30%, rgba(38, 55, 98, 0.75), transparent 60%),
+    linear-gradient(168deg, #111a34 0%, #0a1024 52%, #070b18 100%);
 }
 .ambient {
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
-  filter: blur(2rpx);
 }
 .ambient-one {
-  top: 180rpx;
-  right: -150rpx;
-  width: 360rpx;
-  height: 360rpx;
-  background: radial-gradient(circle, rgba(214, 173, 83, 0.1), transparent 68%);
+  top: 140rpx;
+  right: -170rpx;
+  width: 380rpx;
+  height: 380rpx;
+  background: radial-gradient(circle, rgba(220, 178, 88, 0.11), transparent 68%);
 }
 .ambient-two {
-  bottom: 40rpx;
-  left: -170rpx;
-  width: 420rpx;
-  height: 420rpx;
-  background: radial-gradient(circle, rgba(53, 103, 88, 0.16), transparent 70%);
+  bottom: 20rpx;
+  left: -180rpx;
+  width: 430rpx;
+  height: 430rpx;
+  background: radial-gradient(circle, rgba(53, 103, 88, 0.17), transparent 70%);
 }
 .topline {
   position: relative;
-  z-index: 2;
+  z-index: 10;
   display: flex;
   align-items: center;
   min-height: 64rpx;
@@ -291,7 +479,9 @@ onUnload(() => {
   font-size: 23rpx;
   line-height: 60rpx;
 }
-.room-pill::after { border: 0; }
+.room-pill::after {
+  border: 0;
+}
 .room-dot {
   width: 10rpx;
   height: 10rpx;
@@ -299,34 +489,374 @@ onUnload(() => {
   background: #7fc79a;
   box-shadow: 0 0 10rpx rgba(127, 199, 154, 0.8);
 }
-.room-name { letter-spacing: 1rpx; }
+.room-name {
+  letter-spacing: 1rpx;
+}
 .room-back {
   margin-left: 6rpx;
   color: #d6b873;
 }
+
 .table {
   position: relative;
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 560rpx;
-  padding: 36rpx 0 20rpx;
+  min-height: 780rpx;
+  margin-top: 10rpx;
 }
 .halo {
   position: absolute;
-  top: 50%;
+  top: 350rpx;
   left: 50%;
-  width: 620rpx;
-  height: 620rpx;
+  width: 650rpx;
+  height: 440rpx;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(226, 185, 96, 0.16), transparent 64%);
+  background: radial-gradient(ellipse, rgba(225, 184, 94, 0.17), transparent 67%);
   pointer-events: none;
 }
+/* 斜上方俯视的桌面：用椭圆、透视压缩和内圈高光建立俯看角度。 */
+.table-plane {
+  position: absolute;
+  top: 310rpx;
+  left: 50%;
+  width: 690rpx;
+  height: 430rpx;
+  transform: translateX(-50%) rotate(-5deg) scaleY(0.6);
+  border: 2rpx solid rgba(219, 185, 111, 0.27);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 48% 44%, rgba(72, 95, 139, 0.38), transparent 48%),
+    radial-gradient(ellipse at 50% 54%, rgba(27, 39, 72, 0.92) 0%, rgba(11, 18, 38, 0.75) 64%, rgba(6, 10, 23, 0.12) 76%);
+  box-shadow:
+    inset 0 0 0 18rpx rgba(205, 172, 101, 0.04),
+    inset 0 22rpx 45rpx rgba(115, 143, 194, 0.1),
+    0 36rpx 70rpx rgba(0, 0, 0, 0.42);
+}
+.table-inlay {
+  position: absolute;
+  top: 42rpx;
+  right: 70rpx;
+  bottom: 42rpx;
+  left: 70rpx;
+  border: 2rpx solid rgba(220, 189, 118, 0.13);
+  border-radius: 50%;
+}
+.table-glint {
+  position: absolute;
+  top: 58rpx;
+  left: 180rpx;
+  width: 280rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgba(214, 229, 255, 0.12), transparent);
+}
 
-/* ---------- 骰盅：CSS 绘制的金属杯身，四款皮肤只换变量 ---------- */
+.cup-shadow {
+  position: absolute;
+  top: 472rpx;
+  left: 50%;
+  z-index: 2;
+  width: 430rpx;
+  height: 150rpx;
+  transform: translateX(-50%) scaleY(0.74);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.38) 48%, transparent 74%);
+  opacity: 0.72;
+  transition: transform 300ms ease, opacity 300ms ease;
+  pointer-events: none;
+}
+.cup-shadow.lifted {
+  transform: translateX(-50%) scale(0.84);
+  opacity: 0.27;
+}
+
+.dice-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+.dice-layer.visible {
+  opacity: 1;
+}
+.die-slot {
+  position: absolute;
+  top: 57%;
+  left: 50%;
+  width: 88rpx;
+  height: 88rpx;
+}
+.die-shadow {
+  position: absolute;
+  right: 2rpx;
+  bottom: -2rpx;
+  left: 2rpx;
+  height: 54rpx;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.26) 55%, transparent 76%);
+  transform: translateY(10rpx);
+}
+.die {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 88rpx;
+  height: 88rpx;
+  padding: 10rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.8);
+  border-radius: 17rpx;
+  background: linear-gradient(145deg, #ffffff 0%, #f5f2e9 56%, #d9d6c9 100%);
+  box-shadow:
+    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.95),
+    inset 0 -4rpx 7rpx rgba(110, 104, 86, 0.24),
+    0 12rpx 18rpx rgba(0, 0, 0, 0.42);
+  transform: perspective(190px) rotateX(46deg) rotateZ(-7deg);
+  transform-origin: 50% 68%;
+}
+.die::after {
+  position: absolute;
+  right: 4rpx;
+  bottom: -13rpx;
+  left: 4rpx;
+  z-index: -1;
+  height: 18rpx;
+  border-radius: 0 0 14rpx 14rpx;
+  background: linear-gradient(180deg, #d5d1c5, #99998f);
+  box-shadow: 0 7rpx 12rpx rgba(0, 0, 0, 0.3);
+  content: '';
+}
+.pip-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pip {
+  width: 13rpx;
+  height: 13rpx;
+  border-radius: 50%;
+  background: #21439b;
+  box-shadow: inset 0 1rpx 2rpx rgba(0, 0, 0, 0.42);
+}
+.pip.red {
+  background: #c93f47;
+}
+.pip.large {
+  width: 23rpx;
+  height: 23rpx;
+}
+
+.sound-rings {
+  position: absolute;
+  top: 352rpx;
+  left: 50%;
+  z-index: 5;
+  width: 450rpx;
+  height: 450rpx;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.sound-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border: 2rpx solid rgba(235, 201, 127, 0.46);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.72);
+  animation: rattle-ring 900ms ease-out infinite;
+}
+.ring-one {
+  width: 430rpx;
+  height: 330rpx;
+}
+.ring-two {
+  width: 520rpx;
+  height: 400rpx;
+  animation-delay: 160ms;
+}
+.ring-three {
+  width: 610rpx;
+  height: 470rpx;
+  animation-delay: 320ms;
+}
+@keyframes rattle-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  28% {
+    opacity: 0.52;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+/* ---------- 骰盅：斜俯视下可见宽椭圆杯口、杯壁与底座 ---------- */
+.cup-drag {
+  position: absolute;
+  top: 150rpx;
+  left: 50%;
+  z-index: 6;
+  width: 390rpx;
+  height: 424rpx;
+  margin-left: -195rpx;
+  touch-action: none;
+  user-select: none;
+}
+.cup-drag.settling {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cup {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 84%;
+}
+.cup.shaking {
+  animation: cup-shake 900ms ease-in-out both;
+}
+@keyframes cup-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  13% {
+    transform: translate(-24rpx, -12rpx) rotate(-8deg);
+  }
+  27% {
+    transform: translate(25rpx, 4rpx) rotate(7deg);
+  }
+  41% {
+    transform: translate(-22rpx, -8rpx) rotate(-6deg);
+  }
+  55% {
+    transform: translate(23rpx, 6rpx) rotate(6deg);
+  }
+  69% {
+    transform: translate(-16rpx, -4rpx) rotate(-4deg);
+  }
+  84% {
+    transform: translate(12rpx, 2rpx) rotate(3deg);
+  }
+}
+.cup-body {
+  position: absolute;
+  top: 54rpx;
+  right: 8rpx;
+  bottom: 24rpx;
+  left: 8rpx;
+  overflow: hidden;
+  border-radius: 44% 44% 41% 41% / 10% 10% 16% 16%;
+  background:
+    linear-gradient(90deg,
+      rgba(30, 17, 3, 0.62) 0%,
+      rgba(255, 255, 255, 0.04) 18%,
+      rgba(255, 255, 255, 0.42) 35%,
+      rgba(255, 255, 255, 0.05) 48%,
+      rgba(255, 255, 255, 0.18) 64%,
+      rgba(25, 13, 2, 0.25) 84%,
+      rgba(18, 9, 2, 0.68) 100%),
+    linear-gradient(180deg, var(--cup-light) 0%, var(--cup-mid) 15%, var(--cup-mid) 61%, var(--cup-dark) 88%, var(--cup-deep) 100%);
+  box-shadow:
+    inset 0 12rpx 18rpx rgba(255, 248, 214, 0.35),
+    inset 0 -30rpx 38rpx rgba(31, 16, 2, 0.45),
+    inset 4rpx 0 10rpx rgba(255, 255, 255, 0.15),
+    inset -5rpx 0 12rpx rgba(0, 0, 0, 0.28),
+    0 30rpx 48rpx rgba(0, 0, 0, 0.46);
+}
+.cup-rim {
+  position: absolute;
+  top: 0;
+  right: 8rpx;
+  left: 8rpx;
+  z-index: 2;
+  height: 126rpx;
+  border: 4rpx solid rgba(255, 246, 214, 0.72);
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--cup-light), var(--cup-mid) 58%, var(--cup-dark));
+  box-shadow:
+    inset 0 3rpx 5rpx rgba(255, 255, 255, 0.64),
+    0 10rpx 18rpx rgba(0, 0, 0, 0.35);
+}
+.cup-opening {
+  position: absolute;
+  top: 15rpx;
+  right: 18rpx;
+  bottom: 19rpx;
+  left: 18rpx;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 62%, #040916 0%, #091326 53%, #1c2b47 100%);
+  box-shadow:
+    inset 0 11rpx 19rpx rgba(0, 0, 0, 0.76),
+    inset 0 -4rpx 6rpx rgba(255, 225, 168, 0.14),
+    0 2rpx 2rpx rgba(255, 255, 255, 0.2);
+}
+.cup-band {
+  position: absolute;
+  top: 182rpx;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 74rpx;
+  border-radius: 48% / 9rpx;
+  background: linear-gradient(180deg, var(--band-a) 0%, var(--band-b) 46%, var(--band-c) 100%);
+  border-top: 1rpx solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 6rpx 12rpx rgba(0, 0, 0, 0.34),
+    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.14);
+}
+.cup-emblem {
+  width: 24rpx;
+  height: 24rpx;
+  border: 2rpx solid var(--emblem);
+  border-radius: 4rpx;
+  transform: rotate(45deg);
+  box-shadow: 0 0 12rpx rgba(240, 210, 140, 0.3);
+}
+.cup-shine {
+  position: absolute;
+  top: 54rpx;
+  left: 60rpx;
+  width: 40rpx;
+  height: 236rpx;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--cup-shine), transparent 86%);
+  transform: rotate(3deg);
+}
+.cup-edge-light {
+  position: absolute;
+  top: 82rpx;
+  right: 46rpx;
+  width: 14rpx;
+  height: 190rpx;
+  border-radius: 50%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.24) 44%, transparent);
+}
+.cup-foot {
+  position: absolute;
+  right: 28rpx;
+  bottom: 0;
+  left: 28rpx;
+  z-index: 1;
+  height: 66rpx;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--cup-dark), var(--cup-deep));
+  box-shadow:
+    inset 0 4rpx 8rpx rgba(255, 255, 255, 0.12),
+    0 18rpx 24rpx rgba(0, 0, 0, 0.42);
+}
+
 .skin-gold,
 .swatch-gold {
   --cup-deep: #63400d;
@@ -380,216 +910,91 @@ onUnload(() => {
   --emblem: #d5deeb;
 }
 
-.cup {
-  position: relative;
-  z-index: 3;
-  width: 330rpx;
-  height: 356rpx;
-  border-radius: 30rpx 30rpx 54rpx 54rpx / 22rpx 22rpx 36rpx 36rpx;
-  background:
-    linear-gradient(90deg, rgba(30, 17, 3, 0.6) 0%, transparent 17%, var(--cup-shine) 35%, rgba(255, 255, 255, 0.05) 47%, transparent 63%, rgba(24, 13, 2, 0.26) 84%, rgba(20, 10, 2, 0.6) 100%),
-    linear-gradient(180deg, var(--cup-light) 0%, var(--cup-mid) 17%, var(--cup-mid) 62%, var(--cup-dark) 88%, var(--cup-deep) 100%);
-  box-shadow:
-    inset 0 10rpx 14rpx rgba(255, 248, 214, 0.42),
-    inset 0 -24rpx 34rpx rgba(35, 19, 2, 0.42),
-    inset 3rpx 0 8rpx rgba(255, 255, 255, 0.16),
-    inset -4rpx 0 10rpx rgba(0, 0, 0, 0.28),
-    0 30rpx 48rpx rgba(0, 0, 0, 0.5);
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-/* 椭圆杯口：深色内壁 + 金属包边 */
-.cup::before {
-  position: absolute;
-  top: -24rpx;
-  left: -6rpx;
-  right: -6rpx;
-  height: 64rpx;
-  border: 2rpx solid rgba(255, 246, 214, 0.58);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 44%,
-    var(--rim-inner) 0%,
-    var(--rim-inner) 40%,
-    rgba(0, 0, 0, 0.32) 42%,
-    var(--cup-light) 49%,
-    var(--cup-mid) 64%,
-    var(--cup-dark) 82%,
-    var(--cup-deep) 100%);
-  box-shadow:
-    0 6rpx 12rpx rgba(0, 0, 0, 0.42),
-    inset 0 5rpx 9rpx rgba(255, 246, 208, 0.32);
-  content: '';
-}
-/* 杯底弧面与落地阴影 */
-.cup::after {
-  position: absolute;
-  bottom: -15rpx;
-  left: 12rpx;
-  right: 12rpx;
-  z-index: -1;
-  height: 42rpx;
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-dark), var(--cup-deep));
-  box-shadow: 0 22rpx 30rpx rgba(0, 0, 0, 0.46);
-  content: '';
-}
-.cup-band {
-  position: absolute;
-  top: 148rpx;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 68rpx;
-  background: linear-gradient(180deg, var(--band-a) 0%, var(--band-b) 46%, var(--band-c) 100%);
-  border-top: 1rpx solid rgba(255, 255, 255, 0.16);
-  border-bottom: 1rpx solid rgba(0, 0, 0, 0.5);
-  box-shadow: 0 5rpx 10rpx rgba(0, 0, 0, 0.36), inset 0 2rpx 3rpx rgba(255, 255, 255, 0.14);
-}
-.cup-emblem {
-  width: 18rpx;
-  height: 18rpx;
-  border: 2rpx solid var(--emblem);
-  border-radius: 3rpx;
-  transform: rotate(45deg);
-  box-shadow: 0 0 12rpx rgba(240, 210, 140, 0.35);
-}
-.cup-shine {
-  position: absolute;
-  top: 46rpx;
-  left: 50rpx;
-  width: 38rpx;
-  height: 214rpx;
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-shine), transparent 84%);
-  transform: rotate(3deg);
-  pointer-events: none;
-}
-.cup-glow {
-  position: absolute;
-  top: 76rpx;
-  right: 42rpx;
-  width: 12rpx;
-  height: 168rpx;
-  border-radius: 50%;
-  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.2) 45%, transparent);
-  pointer-events: none;
-}
-.cup.lifted {
-  transform: translateY(-46rpx) scale(0.9);
-}
-.cup.shaking {
-  animation: cup-shake 850ms ease-in-out;
-}
-@keyframes cup-shake {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  14% { transform: translate(-28rpx, -18rpx) rotate(-9deg); }
-  28% { transform: translate(26rpx, 4rpx) rotate(8deg); }
-  42% { transform: translate(-22rpx, -10rpx) rotate(-7deg); }
-  56% { transform: translate(24rpx, 8rpx) rotate(6deg); }
-  70% { transform: translate(-16rpx, -4rpx) rotate(-4deg); }
-  84% { transform: translate(12rpx, 2rpx) rotate(3deg); }
-}
-.dice-row {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14rpx;
-  min-height: 92rpx;
-  margin-top: 34rpx;
-  opacity: 0;
-  transform: translateY(24rpx) scale(0.82);
-  transition: opacity 260ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-.dice-row.visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-.die {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  width: 88rpx;
-  height: 88rpx;
-  padding: 9rpx;
-  border-radius: 17rpx;
-  background: linear-gradient(145deg, #ffffff 0%, #f4f2e9 58%, #dcd9cc 100%);
-  box-shadow:
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.95),
-    inset 0 -3rpx 5rpx rgba(116, 110, 91, 0.22),
-    0 12rpx 20rpx rgba(0, 0, 0, 0.4);
-}
-.pip-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.pip {
-  width: 13rpx;
-  height: 13rpx;
-  border-radius: 50%;
-  background: #23428e;
-  box-shadow: inset 0 1rpx 2rpx rgba(0, 0, 0, 0.42);
-}
-.pip.red {
-  background: #d13b40;
-}
-.pip.large {
-  width: 21rpx;
-  height: 21rpx;
-}
 .result-line {
   position: relative;
-  z-index: 2;
-  min-height: 66rpx;
-  color: rgba(235, 222, 193, 0.72);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72rpx;
+  color: rgba(235, 222, 193, 0.78);
   font-size: 24rpx;
   line-height: 1.5;
   text-align: center;
 }
 .controls {
   position: relative;
-  z-index: 2;
+  z-index: 8;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 86rpx;
-  padding: 12rpx 0 10rpx;
+  justify-content: space-between;
+  padding: 4rpx 20rpx 6rpx;
 }
-.side-control {
+.drag-guide,
+.side-control,
+.shake-control {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+.drag-guide,
+.side-control {
+  width: 142rpx;
   gap: 12rpx;
+  opacity: 0.58;
+  transition: opacity 180ms ease;
+}
+.drag-guide.active {
+  opacity: 1;
+}
+.drag-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84rpx;
+  height: 84rpx;
+  border: 1rpx solid rgba(226, 202, 147, 0.26);
+  border-radius: 50%;
+  color: #dcc58f;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 40rpx;
+  line-height: 1;
+}
+.drag-guide.active .drag-arrow {
+  border-color: rgba(235, 205, 138, 0.58);
+  color: #f4dfae;
+  box-shadow: 0 0 26rpx rgba(223, 184, 103, 0.13);
 }
 .round-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 94rpx;
-  height: 94rpx;
+  width: 84rpx;
+  height: 84rpx;
   margin: 0;
   padding: 0;
-  border: 2rpx solid rgba(224, 201, 143, 0.34);
+  border: 1rpx solid rgba(224, 201, 143, 0.32);
   border-radius: 50%;
   color: #e6d3a4;
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(255, 255, 255, 0.04);
   box-shadow: inset 0 2rpx 8rpx rgba(255, 255, 255, 0.05);
-  font-size: 34rpx;
+  font-size: 36rpx;
   line-height: 1;
 }
 .round-button::after,
 .shake-button::after,
-.count-option::after { border: 0; }
+.count-option::after {
+  border: 0;
+}
 .round-button[disabled] {
   opacity: 0.32;
 }
 .control-label {
-  color: rgba(226, 211, 177, 0.6);
+  color: rgba(226, 211, 177, 0.68);
   font-size: 21rpx;
+}
+.shake-control {
+  gap: 10rpx;
 }
 .shake-button {
   display: flex;
@@ -599,7 +1004,7 @@ onUnload(() => {
   height: 166rpx;
   margin: 0;
   padding: 0;
-  border: 7rpx solid rgba(226, 226, 216, 0.82);
+  border: 7rpx solid rgba(226, 226, 216, 0.84);
   border-radius: 50%;
   background: radial-gradient(circle at 36% 28%, #ff8a76 0%, #df2c3d 38%, #b31228 68%, #7e0b1c 100%);
   box-shadow:
@@ -607,25 +1012,35 @@ onUnload(() => {
     0 18rpx 34rpx rgba(0, 0, 0, 0.52),
     inset 0 8rpx 16rpx rgba(255, 190, 170, 0.35),
     inset 0 -12rpx 20rpx rgba(80, 0, 12, 0.45);
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.shake-button:active {
+  transform: scale(0.96);
 }
 .shake-button[disabled] {
   opacity: 0.82;
 }
 .shake-text {
   color: #fff4e8;
-  font-size: 54rpx;
+  font-size: 50rpx;
   font-weight: 800;
   line-height: 1;
   text-shadow: 0 4rpx 8rpx rgba(92, 0, 12, 0.5);
 }
+.shake-caption {
+  color: rgba(226, 211, 177, 0.5);
+  font-size: 20rpx;
+  white-space: nowrap;
+}
 .footer-tip {
   position: relative;
-  z-index: 2;
-  margin-top: 22rpx;
-  color: rgba(214, 198, 164, 0.42);
+  z-index: 8;
+  margin-top: 18rpx;
+  color: rgba(214, 198, 164, 0.44);
   font-size: 21rpx;
   text-align: center;
 }
+
 .settings-label {
   display: block;
   margin: 6rpx 0 16rpx;
@@ -702,8 +1117,8 @@ onUnload(() => {
 .swatch-rim {
   position: absolute;
   top: -5rpx;
-  left: -2rpx;
   right: -2rpx;
+  left: -2rpx;
   height: 15rpx;
   border-radius: 50%;
   background: radial-gradient(ellipse at 50% 45%,
@@ -714,8 +1129,8 @@ onUnload(() => {
 .swatch-band {
   position: absolute;
   top: 26rpx;
-  left: 0;
   right: 0;
+  left: 0;
   height: 15rpx;
   background: linear-gradient(180deg, var(--band-a), var(--band-b) 50%, var(--band-c));
 }
