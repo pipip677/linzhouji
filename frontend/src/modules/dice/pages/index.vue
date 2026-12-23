@@ -1,155 +1,177 @@
 <template>
-  <view class="dice-page">
-    <view class="ambient ambient-one" />
-    <view class="ambient ambient-two" />
+  <view class="ui-theme dice-page">
+    <view class="page-glow" aria-hidden="true" />
+    <view class="dice-content">
+      <view class="page-header">
+        <view class="heading-copy">
+          <text class="eyebrow">麟州集 · 桌边小游戏</text>
+          <text class="page-title">这一盅，凭手气。</text>
+          <text class="page-subtitle">和朋友坐近一点，让气氛热起来。</text>
+        </view>
+        <button class="settings-button" :disabled="shaking" aria-label="骰子设置" @click="openSettings">
+          <view class="settings-icon" aria-hidden="true">
+            <view class="settings-bar"><view class="settings-knob" /></view>
+            <view class="settings-bar bar-reverse"><view class="settings-knob" /></view>
+            <view class="settings-bar"><view class="settings-knob" /></view>
+          </view>
+        </button>
+      </view>
 
-    <view class="topline">
       <button v-if="roomCode" class="room-pill" @click="backToRoom">
         <view class="room-dot" />
         <text class="room-name">酒局 {{ roomCode }}</text>
-        <text class="room-back">返回记分 ›</text>
+        <text class="room-back">返回记分 <text class="chevron">›</text></text>
       </button>
-      <text v-else class="top-caption">麟州集 · 酒桌小工具</text>
-    </view>
 
-    <view class="table">
-      <view class="halo" />
-      <view class="table-plane">
-        <view class="table-inlay" />
-        <view class="table-glint" />
-      </view>
+      <view class="play-card">
+        <view class="table-meta">
+          <view class="table-config">
+            <view class="tiny-die" aria-hidden="true"><view class="tiny-pip" /></view>
+            <text>{{ diceCount }} 颗骰子</text>
+            <view class="meta-divider" />
+            <text>{{ skinName }}</text>
+          </view>
+          <view class="status-badge" :class="{ ready: revealed, rolling: shaking }">
+            <view class="status-dot" />
+            <text>{{ statusLabel }}</text>
+          </view>
+        </view>
 
-      <view class="cup-shadow" :class="{ lifted: cupOffset < -10 }" />
+        <view class="table">
+          <view class="table-stage">
+            <view class="scene-halo" aria-hidden="true" />
+            <view class="table-orbit orbit-outer" aria-hidden="true" />
+            <view class="table-orbit orbit-inner" aria-hidden="true" />
+            <view class="tray" aria-hidden="true"><view class="tray-inlay" /></view>
+            <view class="cup-shadow" :class="{ lifted: cupOffset < -10 }" aria-hidden="true" />
 
-      <view class="dice-layer" :class="{ visible: revealed }">
-        <view
-          v-for="(value, index) in values"
-          :key="index"
-          class="die-slot"
-          :style="dieStyles[index]"
-        >
-          <view class="die-shadow" />
-          <view class="die">
-            <view v-for="cell in 9" :key="cell" class="pip-cell">
+            <view
+              class="dice-layer"
+              :class="{ visible: revealed && cupOffset < -maxLift * 0.1 }"
+              :aria-hidden="!cupLifted"
+            >
               <view
-                v-if="hasPip(value, cell - 1)"
-                class="pip"
-                :class="{ red: isRedPips(value), large: value === 1 }"
-              />
+                v-for="(value, index) in values"
+                :key="index"
+                class="die-slot"
+                :style="dieStyles[index]"
+                :aria-label="cupLifted ? `${value} 点` : '骰子'"
+              >
+                <view class="die">
+                  <view v-for="cell in 9" :key="cell" class="pip-cell">
+                    <view
+                      v-if="hasPip(value, cell - 1)"
+                      class="pip"
+                      :class="{ red: isRedPips(value), large: value === 1 }"
+                    />
+                  </view>
+                </view>
+              </view>
+            </view>
+
+            <view v-if="shaking" class="sound-rings" aria-hidden="true">
+              <view class="sound-ring ring-one" />
+              <view class="sound-ring ring-two" />
+            </view>
+
+            <view
+              class="cup-drag"
+              :class="{ settling: !cupDragging }"
+              :style="cupDragStyle"
+              role="slider"
+              :tabindex="revealed && !shaking ? 0 : -1"
+              aria-label="向上滑动开盅，向下滑动盖好；也可使用键盘上下方向键"
+              :aria-disabled="!revealed || shaking"
+              :aria-valuemin="-maxLift"
+              :aria-valuemax="0"
+              :aria-valuenow="cupOffset"
+              :aria-valuetext="cupLifted ? '骰盅已打开' : '骰盅已盖好'"
+              @keydown="onCupKeydown"
+              @touchstart.stop="onCupTouchStart"
+              @touchmove.stop.prevent="onCupTouchMove"
+              @touchend.stop="finishCupDrag"
+              @touchcancel.stop="cancelCupDrag"
+            >
+              <DiceCup :skin="skin" :shaking="shaking" />
             </view>
           </view>
         </view>
-      </view>
 
-      <view v-if="shaking" class="sound-rings" aria-hidden="true">
-        <view class="sound-ring ring-one" />
-        <view class="sound-ring ring-two" />
-        <view class="sound-ring ring-three" />
-      </view>
-
-      <view
-        class="cup-drag"
-        :class="{ settling: !cupDragging }"
-        :style="cupDragStyle"
-        role="slider"
-        aria-label="拖动骰盅开合"
-        :aria-valuemin="-maxLift"
-        :aria-valuemax="0"
-        :aria-valuenow="cupOffset"
-        :aria-valuetext="cupLifted ? '骰盅已打开' : '骰盅已盖好'"
-        @touchstart.stop="onCupTouchStart"
-        @touchmove.stop.prevent="onCupTouchMove"
-        @touchend.stop="finishCupDrag"
-        @touchcancel.stop="cancelCupDrag"
-      >
-        <view class="cup" :class="[`skin-${skin}`, { shaking }]">
-          <view class="cup-rim">
-            <view class="cup-opening" />
-          </view>
-          <view class="cup-body">
-            <view class="cup-band">
-              <view class="cup-emblem" />
-            </view>
-            <view class="cup-shine" />
-            <view class="cup-edge-light" />
-          </view>
-          <view class="cup-foot" />
+        <view class="gesture-guide" :class="{ active: revealed && !shaking }">
+          <view class="gesture-mark" :class="{ downward: cupLifted }" aria-hidden="true" />
+          <text>{{ cupLifted ? '下滑盖好 · 留点悬念' : '上滑开盅 · 偷看点数' }}</text>
         </view>
       </view>
-    </view>
 
-    <view class="result-line" aria-live="polite">
-      <text v-if="shaking">骰盅摇动中…</text>
-      <text v-else-if="revealed && !cupLifted">
-        {{ diceCount }} 颗已落定，向上拖动骰盅查看
-      </text>
-      <text v-else-if="cupLifted">看完向下拖动骰盅盖好</text>
-      <text v-else>摇一摇手机，或点下方骰子开摇</text>
-    </view>
-
-    <view class="controls">
-      <view class="drag-guide" :class="{ active: revealed && !cupLifted }">
-        <view class="drag-arrow">↕</view>
-        <text class="control-label">拖动骰盅</text>
-      </view>
-
-      <view class="shake-control">
-        <button class="shake-button" :disabled="shaking" @click="roll">
-          <text class="shake-text">{{ shaking ? '…' : revealed ? '再摇' : '摇' }}</text>
+      <view class="action-area">
+        <view class="status-copy" aria-live="polite">
+          <text class="status-title">{{ statusTitle }}</text>
+          <text class="status-hint">{{ statusHint }}</text>
+        </view>
+        <button class="shake-button" :class="{ 'is-shaking': shaking }" :disabled="shaking" @click="roll">
+          <view class="roll-icon" aria-hidden="true">
+            <view class="roll-pip pip-top" />
+            <view class="roll-pip pip-center" />
+            <view class="roll-pip pip-bottom" />
+          </view>
+          <text>{{ shaking ? '正在摇骰…' : revealed ? '再摇一盅' : '摇一盅' }}</text>
+          <text class="button-arrow" aria-hidden="true">↗</text>
         </button>
-        <text class="shake-caption">{{ shaking ? '正在摇骰' : '手机摇一摇也可以' }}</text>
-      </view>
-
-      <view class="side-control">
-        <button
-          class="round-button"
-          :disabled="shaking"
-          aria-label="骰子设置"
-          @click="openSettings"
-        >⚙</button>
-        <text class="control-label">设置</text>
+        <text class="footer-tip">一人一机，点数只留在你的手机里</text>
       </view>
     </view>
-
-    <text class="footer-tip">每台手机独立摇骰，盖好后轮流叫点</text>
 
     <UiSheet
       v-if="showSettings"
-      title="骰子设置"
-      description="骰子数量与骰盅外观，选择会保存在本机。"
+      title="按你的习惯来"
+      description="选几颗骰子，挑一只顺手的骰盅。"
+      scrollable
       @close="showSettings = false"
     >
-      <text class="settings-label">每人骰子数量</text>
+      <view class="settings-preview">
+        <view class="preview-art"><DiceCup :skin="draftSkin" size="preview" /></view>
+        <view class="preview-copy">
+          <text class="preview-eyebrow">你的桌边搭档</text>
+          <text class="preview-name">{{ draftSkinName }}</text>
+          <text class="preview-caption">{{ draftCount }} 颗骰子 · 好手气就位</text>
+        </view>
+      </view>
+      <view class="settings-section-head">
+        <text class="settings-label">骰子数量</text>
+        <text class="settings-section-note">每人 1–6 颗</text>
+      </view>
       <view class="count-grid">
         <button
           v-for="count in maxCount"
           :key="count"
           class="count-option"
           :class="{ active: draftCount === count }"
+          :aria-label="`${count} 颗骰子`"
+          :aria-pressed="draftCount === count"
           @click="draftCount = count"
-        >
-          <text class="count-number">{{ count }}</text>
-          <text class="count-unit">颗</text>
-        </button>
+        >{{ count }}</button>
       </view>
-      <text class="settings-label">骰盅外观</text>
+      <view class="settings-section-head">
+        <text class="settings-label">骰盅外观</text>
+        <text class="settings-section-note">挑一款合眼缘的</text>
+      </view>
       <view class="skin-grid">
         <button
           v-for="item in CUP_SKINS"
           :key="item.id"
           class="skin-option"
           :class="{ active: draftSkin === item.id }"
+          :aria-label="`${item.name}骰盅`"
+          :aria-pressed="draftSkin === item.id"
           @click="draftSkin = item.id"
         >
-          <view class="skin-swatch" :class="`swatch-${item.id}`">
-            <view class="swatch-rim" />
-            <view class="swatch-band" />
-          </view>
+          <view class="skin-art"><DiceCup :skin="item.id" size="mini" /></view>
           <text class="skin-name">{{ item.name }}</text>
+          <view v-if="draftSkin === item.id" class="selection-check" aria-hidden="true">✓</view>
         </button>
       </view>
-      <text class="settings-note">切换骰子数量会自动盖好骰盅，需要重新摇。</text>
-      <UiButton @click="applySettings">完成</UiButton>
+      <text class="settings-note">选择会保存在本机。更换数量后，需要重新摇骰。</text>
+      <view class="settings-done"><UiButton @click="applySettings">就用这套</UiButton></view>
     </UiSheet>
   </view>
 </template>
@@ -159,7 +181,9 @@ import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import UiButton from '@/components/ui/ui-button.vue'
 import UiSheet from '@/components/ui/ui-sheet.vue'
+import DiceCup from '../components/dice-cup.vue'
 import {
+  CUP_LIFT_RPX,
   CUP_SKINS,
   DICE_COUNT_KEY,
   DICE_SKIN_KEY,
@@ -195,7 +219,7 @@ const revealed = ref(false)
 const cupLifted = ref(false)
 const cupDragging = ref(false)
 const cupOffset = ref(0)
-const maxLift = ref(95)
+const maxLift = ref(CUP_LIFT_RPX / 2)
 const rpxUnit = ref(0.5)
 const showSettings = ref(false)
 const roomCode = ref('')
@@ -206,6 +230,22 @@ let cupStartOffset = 0
 let sensorRunning = false
 let lastShakeAt = 0
 let rattleAudio: ReturnType<typeof uni.createInnerAudioContext> | null = null
+
+const skinName = computed(() => CUP_SKINS.find((item) => item.id === skin.value)?.name)
+const draftSkinName = computed(() => CUP_SKINS.find((item) => item.id === draftSkin.value)?.name)
+const statusLabel = computed(() =>
+  shaking.value ? '摇动中' : cupLifted.value ? '查看中' : revealed.value ? '已藏好' : '等你开摇',
+)
+const statusTitle = computed(() => {
+  if (shaking.value) return '好运，正在酝酿…'
+  if (cupLifted.value) return '记住点数，盖好叫点'
+  return revealed.value ? '摇好了，悄悄看一眼' : '准备好了，就摇一盅'
+})
+const statusHint = computed(() => {
+  if (shaking.value) return '稍等一下，骰子马上落定'
+  if (cupLifted.value) return '向下滑动骰盅，藏好你的底牌'
+  return revealed.value ? '按住骰盅向上滑动，查看你的点数' : '点下方按钮，或拿起手机摇一摇'
+})
 
 const cupDragStyle = computed(() => ({
   transform: `translate3d(0, ${cupOffset.value.toFixed(1)}px, 0)`,
@@ -304,6 +344,15 @@ function cancelCupDrag() {
   cupOffset.value = cupLifted.value ? -maxLift.value : 0
 }
 
+function onCupKeydown(event: KeyboardEvent) {
+  if (!revealed.value || shaking.value || showSettings.value || cupDragging.value) return
+  if (!['ArrowUp', 'ArrowDown', 'Enter', ' '].includes(event.key)) return
+  event.preventDefault()
+  cupLifted.value = event.key === 'ArrowUp' ||
+    (event.key !== 'ArrowDown' && !cupLifted.value)
+  cupOffset.value = cupLifted.value ? -maxLift.value : 0
+}
+
 function handleAccelerometer(event: AccelerometerEvent) {
   if (showSettings.value || cupDragging.value) return
   const now = Date.now()
@@ -383,11 +432,14 @@ function backToRoom() {
 
 onLoad((query) => {
   try {
-    rpxUnit.value = uni.upx2px(1)
-    maxLift.value = uni.upx2px(190)
+    // 以 100rpx 取样，避免 H5 将 1rpx 取整成 1px 后放大骰子间距。
+    const unit = uni.upx2px(100) / 100
+    if (!Number.isFinite(unit) || unit <= 0) throw new RangeError('rpx 比例无效')
+    rpxUnit.value = unit
+    maxLift.value = CUP_LIFT_RPX * unit
   } catch {
     rpxUnit.value = 0.5
-    maxLift.value = 95
+    maxLift.value = CUP_LIFT_RPX * 0.5
   }
   diceCount.value = normalizeDiceCount(uni.getStorageSync(DICE_COUNT_KEY))
   draftCount.value = diceCount.value
@@ -421,186 +473,245 @@ onUnload(() => {
 })
 </script>
 
+<style>
+@import '../../../components/ui/theme.css';
+</style>
+
 <style scoped>
 .dice-page {
   position: relative;
   display: flex;
-  flex-direction: column;
   min-height: calc(100vh - var(--window-top, 0px));
-  padding: 24rpx 34rpx calc(30rpx + env(safe-area-inset-bottom));
+  padding: 36rpx 32rpx calc(26rpx + env(safe-area-inset-bottom));
   overflow: hidden;
-  color: #f5eddc;
   background:
-    radial-gradient(ellipse at 50% 30%, rgba(38, 55, 98, 0.75), transparent 60%),
-    linear-gradient(168deg, #111a34 0%, #0a1024 52%, #070b18 100%);
+    radial-gradient(ellipse at 100% 0%, rgba(213, 229, 211, 0.64), transparent 52%),
+    linear-gradient(165deg, #fbfaf5, var(--ui-bg) 55%, #edf3ec);
 }
-.ambient {
+.page-glow {
   position: absolute;
+  top: 200rpx;
+  left: -240rpx;
+  width: 600rpx;
+  height: 800rpx;
   border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(220, 232, 211, 0.48), transparent 70%);
   pointer-events: none;
 }
-.ambient-one {
-  top: 140rpx;
-  right: -170rpx;
-  width: 380rpx;
-  height: 380rpx;
-  background: radial-gradient(circle, rgba(220, 178, 88, 0.11), transparent 68%);
-}
-.ambient-two {
-  bottom: 20rpx;
-  left: -180rpx;
-  width: 430rpx;
-  height: 430rpx;
-  background: radial-gradient(circle, rgba(53, 103, 88, 0.17), transparent 70%);
-}
-.topline {
+.dice-content {
   position: relative;
-  z-index: 10;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.page-header {
   display: flex;
   align-items: center;
-  min-height: 64rpx;
+  justify-content: space-between;
+  gap: 20rpx;
 }
-.top-caption {
-  color: rgba(226, 211, 177, 0.58);
+.heading-copy { min-width: 0; }
+.eyebrow {
+  display: block;
+  margin-bottom: 14rpx;
+  color: var(--ui-secondary);
+  font-size: 21rpx;
+  letter-spacing: 3rpx;
+}
+.page-title {
+  display: block;
+  color: var(--ui-primary-dark);
+  font-size: 46rpx;
+  font-weight: 650;
+  letter-spacing: 1rpx;
+  line-height: 1.4;
+}
+.page-subtitle {
+  display: block;
+  margin-top: 12rpx;
+  color: var(--ui-secondary);
   font-size: 23rpx;
-  letter-spacing: 2rpx;
+  line-height: 1.6;
 }
+.settings-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 84rpx;
+  height: 84rpx;
+  margin: 0;
+  padding: 0;
+  border: 1rpx solid var(--ui-glass-edge);
+  border-radius: 28rpx;
+  color: var(--ui-primary);
+  background: var(--ui-glass-fill);
+  box-shadow: var(--ui-glass-shadow);
+  transition: transform 150ms ease;
+}
+.settings-icon { width: 32rpx; }
+.settings-bar {
+  position: relative;
+  height: 3rpx;
+  margin: 8rpx 0;
+  border-radius: 3rpx;
+  background: currentColor;
+}
+.settings-knob {
+  position: absolute;
+  top: -4rpx;
+  left: 7rpx;
+  width: 10rpx;
+  height: 11rpx;
+  border: 2rpx solid currentColor;
+  border-radius: 4rpx;
+  background: #f8fbf6;
+}
+.bar-reverse .settings-knob { left: 20rpx; }
 .room-pill {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  min-height: 60rpx;
-  margin: 0;
+  width: 100%;
+  min-height: 66rpx;
+  margin: 24rpx 0 0;
   padding: 0 22rpx;
-  border: 1rpx solid rgba(222, 192, 126, 0.28);
-  border-radius: 30rpx;
-  color: #e9d8b1;
-  background: rgba(255, 255, 255, 0.05);
+  border: 1rpx solid var(--ui-border);
+  border-radius: 22rpx;
+  color: var(--ui-primary);
+  background: rgba(255, 255, 255, 0.55);
   font-size: 23rpx;
-  line-height: 60rpx;
+  line-height: 1.4;
 }
-.room-pill::after {
-  border: 0;
-}
-.room-dot {
-  width: 10rpx;
-  height: 10rpx;
+.room-dot, .status-dot {
+  flex: none;
+  width: 9rpx;
+  height: 9rpx;
   border-radius: 50%;
-  background: #7fc79a;
-  box-shadow: 0 0 10rpx rgba(127, 199, 154, 0.8);
+  background: #7fa58a;
 }
-.room-name {
-  letter-spacing: 1rpx;
-}
-.room-back {
-  margin-left: 6rpx;
-  color: #d6b873;
-}
-
-.table {
+.room-name { flex: 1; text-align: left; }
+.room-back { display: flex; align-items: center; gap: 12rpx; }
+.chevron { font-size: 36rpx; }
+.play-card {
   position: relative;
+  display: flex;
   flex: 1;
-  min-height: 780rpx;
-  margin-top: 10rpx;
+  flex-direction: column;
+  margin-top: 30rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--ui-glass-edge);
+  border-radius: 44rpx;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.85), rgba(236, 244, 233, 0.64));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--ui-glass-shadow);
 }
-.halo {
+.table-meta {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 26rpx 26rpx 0;
+  font-size: 22rpx;
+}
+.table-config { display: flex; align-items: center; gap: 12rpx; color: var(--ui-secondary); }
+.tiny-die {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 25rpx;
+  height: 25rpx;
+  border: 2rpx solid #8b9f8f;
+  border-radius: 7rpx;
+  transform: rotate(-9deg);
+}
+.tiny-pip { width: 6rpx; height: 6rpx; border-radius: 50%; background: #8b9f8f; }
+.meta-divider { width: 1rpx; height: 18rpx; margin: 0 3rpx; background: var(--ui-border); }
+.status-badge {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 9rpx 14rpx;
+  border: 1rpx solid rgba(144, 170, 145, 0.12);
+  border-radius: 30rpx;
+  color: var(--ui-secondary);
+  background: rgba(226, 235, 221, 0.6);
+  font-size: 20rpx;
+  white-space: nowrap;
+}
+.status-badge.ready { color: var(--ui-primary); background: var(--ui-primary-soft); }
+.status-badge.rolling .status-dot { animation: status-pulse 700ms ease-in-out infinite alternate; }
+.table { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 620rpx; }
+/* 杯与骰子共用固定舞台坐标；弹性留白只发生在舞台外。 */
+.table-stage { position: relative; flex: none; width: 100%; height: 620rpx; }
+.scene-halo {
   position: absolute;
-  top: 350rpx;
+  top: 60rpx;
   left: 50%;
-  width: 650rpx;
-  height: 440rpx;
-  transform: translate(-50%, -50%);
+  width: 620rpx;
+  height: 550rpx;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(225, 184, 94, 0.17), transparent 67%);
+  background: radial-gradient(ellipse, rgba(214, 232, 207, 0.56), transparent 66%);
   pointer-events: none;
 }
-/* 斜上方俯视的桌面：用椭圆、透视压缩和内圈高光建立俯看角度。 */
-.table-plane {
+.table-orbit {
   position: absolute;
-  top: 310rpx;
+  top: 92rpx;
   left: 50%;
-  width: 690rpx;
-  height: 430rpx;
-  transform: translateX(-50%) rotate(-5deg) scaleY(0.6);
-  border: 2rpx solid rgba(219, 185, 111, 0.27);
+  width: 500rpx;
+  height: 500rpx;
+  transform: translateX(-50%);
+  border: 1rpx solid rgba(125, 157, 124, 0.09);
   border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 48% 44%, rgba(72, 95, 139, 0.38), transparent 48%),
-    radial-gradient(ellipse at 50% 54%, rgba(27, 39, 72, 0.92) 0%, rgba(11, 18, 38, 0.75) 64%, rgba(6, 10, 23, 0.12) 76%);
-  box-shadow:
-    inset 0 0 0 18rpx rgba(205, 172, 101, 0.04),
-    inset 0 22rpx 45rpx rgba(115, 143, 194, 0.1),
-    0 36rpx 70rpx rgba(0, 0, 0, 0.42);
+  pointer-events: none;
 }
-.table-inlay {
+.orbit-inner { top: 132rpx; width: 420rpx; height: 420rpx; border-color: rgba(125, 157, 124, 0.07); }
+.tray {
   position: absolute;
-  top: 42rpx;
-  right: 70rpx;
-  bottom: 42rpx;
-  left: 70rpx;
-  border: 2rpx solid rgba(220, 189, 118, 0.13);
+  top: 410rpx;
+  left: 50%;
+  width: 550rpx;
+  height: 184rpx;
+  transform: translateX(-50%);
+  border: 2rpx solid rgba(255, 255, 255, 0.86);
   border-radius: 50%;
+  background: linear-gradient(180deg, #eaf0df, #f9fbf2 49%, #d5dfcd);
+  box-shadow: inset 0 3rpx 0 #fff, inset 0 -7rpx 8rpx rgba(105, 133, 96, 0.12), 0 17rpx 26rpx rgba(65, 92, 58, 0.1);
 }
-.table-glint {
+.tray-inlay {
   position: absolute;
-  top: 58rpx;
-  left: 180rpx;
-  width: 280rpx;
-  height: 44rpx;
+  top: 14rpx;
+  right: 21rpx;
+  bottom: 22rpx;
+  left: 21rpx;
+  border: 1rpx solid rgba(155, 177, 141, 0.27);
   border-radius: 50%;
-  background: linear-gradient(90deg, transparent, rgba(214, 229, 255, 0.12), transparent);
+  background: radial-gradient(ellipse at 50% 38%, #dce6d0, #edf2e4 78%);
+  box-shadow: inset 0 5rpx 14rpx rgba(97, 126, 84, 0.09), 0 2rpx 0 rgba(255, 255, 255, 0.8);
 }
-
 .cup-shadow {
   position: absolute;
-  top: 472rpx;
+  top: 498rpx;
   left: 50%;
   z-index: 2;
-  width: 430rpx;
-  height: 150rpx;
-  transform: translateX(-50%) scaleY(0.74);
+  width: 380rpx;
+  height: 82rpx;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.38) 48%, transparent 74%);
-  opacity: 0.72;
-  transition: transform 300ms ease, opacity 300ms ease;
+  background: radial-gradient(ellipse, rgba(37, 69, 46, 0.3), rgba(53, 81, 48, 0.1) 50%, transparent 72%);
+  transition: transform 320ms ease, opacity 320ms ease;
   pointer-events: none;
 }
-.cup-shadow.lifted {
-  transform: translateX(-50%) scale(0.84);
-  opacity: 0.27;
-}
-
-.dice-layer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 4;
-  opacity: 0;
-  transition: opacity 160ms ease;
-  pointer-events: none;
-}
-.dice-layer.visible {
-  opacity: 1;
-}
-.die-slot {
-  position: absolute;
-  top: 57%;
-  left: 50%;
-  width: 88rpx;
-  height: 88rpx;
-}
-.die-shadow {
-  position: absolute;
-  right: 2rpx;
-  bottom: -2rpx;
-  left: 2rpx;
-  height: 54rpx;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.26) 55%, transparent 76%);
-  transform: translateY(10rpx);
-}
+.cup-shadow.lifted { transform: translateX(-50%) scale(0.8); opacity: 0.4; }
+.dice-layer { position: absolute; inset: 0; z-index: 4; opacity: 0; transition: opacity 160ms ease; pointer-events: none; }
+.dice-layer.visible { opacity: 1; }
+.die-slot { position: absolute; top: 415rpx; left: 50%; width: 88rpx; height: 88rpx; }
 .die {
   position: relative;
   display: grid;
@@ -608,545 +719,124 @@ onUnload(() => {
   grid-template-rows: repeat(3, 1fr);
   width: 88rpx;
   height: 88rpx;
-  padding: 10rpx;
-  border: 2rpx solid rgba(255, 255, 255, 0.8);
-  border-radius: 17rpx;
-  background: linear-gradient(145deg, #ffffff 0%, #f5f2e9 56%, #d9d6c9 100%);
-  box-shadow:
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.95),
-    inset 0 -4rpx 7rpx rgba(110, 104, 86, 0.24),
-    0 12rpx 18rpx rgba(0, 0, 0, 0.42);
-  transform: perspective(190px) rotateX(46deg) rotateZ(-7deg);
-  transform-origin: 50% 68%;
+  padding: 11rpx;
+  border: 2rpx solid #fff;
+  border-radius: 18rpx;
+  background: linear-gradient(145deg, #fffefa, #faf8ee 58%, #e7e6d9);
+  box-shadow: inset 0 3rpx 3rpx #fff, inset 0 -4rpx 7rpx rgba(106, 115, 82, 0.13), 0 7rpx 0 #d3d7c7, 0 15rpx 16rpx rgba(46, 76, 45, 0.22);
+  transform: perspective(190px) rotateX(28deg);
 }
-.die::after {
-  position: absolute;
-  right: 4rpx;
-  bottom: -13rpx;
-  left: 4rpx;
-  z-index: -1;
-  height: 18rpx;
-  border-radius: 0 0 14rpx 14rpx;
-  background: linear-gradient(180deg, #d5d1c5, #99998f);
-  box-shadow: 0 7rpx 12rpx rgba(0, 0, 0, 0.3);
-  content: '';
-}
-.pip-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.pip {
-  width: 13rpx;
-  height: 13rpx;
-  border-radius: 50%;
-  background: #21439b;
-  box-shadow: inset 0 1rpx 2rpx rgba(0, 0, 0, 0.42);
-}
-.pip.red {
-  background: #c93f47;
-}
-.pip.large {
-  width: 23rpx;
-  height: 23rpx;
-}
-
-.sound-rings {
-  position: absolute;
-  top: 352rpx;
-  left: 50%;
-  z-index: 5;
-  width: 450rpx;
-  height: 450rpx;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.sound-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  border: 2rpx solid rgba(235, 201, 127, 0.46);
-  border-radius: 50%;
-  transform: translate(-50%, -50%) scale(0.72);
-  animation: rattle-ring 900ms ease-out infinite;
-}
-.ring-one {
-  width: 430rpx;
-  height: 330rpx;
-}
-.ring-two {
-  width: 520rpx;
-  height: 400rpx;
-  animation-delay: 160ms;
-}
-.ring-three {
-  width: 610rpx;
-  height: 470rpx;
-  animation-delay: 320ms;
-}
-@keyframes rattle-ring {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.7);
-  }
-  28% {
-    opacity: 0.52;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.05);
-  }
-}
-
-/* ---------- 骰盅：斜俯视下可见宽椭圆杯口、杯壁与底座 ---------- */
+.pip-cell { display: flex; align-items: center; justify-content: center; }
+.pip { width: 13rpx; height: 13rpx; border-radius: 50%; background: #345a49; box-shadow: inset 0 2rpx 2rpx rgba(0, 0, 0, 0.22); }
+.pip.red { background: #bb6559; }
+.pip.large { width: 22rpx; height: 22rpx; }
 .cup-drag {
   position: absolute;
-  top: 150rpx;
+  top: 236rpx;
   left: 50%;
   z-index: 6;
-  width: 390rpx;
-  height: 424rpx;
-  margin-left: -195rpx;
+  width: 340rpx;
+  height: 320rpx;
+  margin-left: -170rpx;
+  border-radius: 70rpx;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
-.cup-drag.settling {
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.cup {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-origin: 50% 84%;
-}
-.cup.shaking {
-  animation: cup-shake 900ms ease-in-out both;
-}
-@keyframes cup-shake {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  13% {
-    transform: translate(-24rpx, -12rpx) rotate(-8deg);
-  }
-  27% {
-    transform: translate(25rpx, 4rpx) rotate(7deg);
-  }
-  41% {
-    transform: translate(-22rpx, -8rpx) rotate(-6deg);
-  }
-  55% {
-    transform: translate(23rpx, 6rpx) rotate(6deg);
-  }
-  69% {
-    transform: translate(-16rpx, -4rpx) rotate(-4deg);
-  }
-  84% {
-    transform: translate(12rpx, 2rpx) rotate(3deg);
-  }
-}
-.cup-body {
+.cup-drag.settling { transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cup-drag:focus-visible { outline: 3rpx solid var(--ui-primary); outline-offset: 8rpx; }
+.sound-rings { position: absolute; top: 392rpx; left: 50%; z-index: 5; pointer-events: none; }
+.sound-ring {
   position: absolute;
-  top: 54rpx;
-  right: 8rpx;
-  bottom: 24rpx;
-  left: 8rpx;
-  overflow: hidden;
-  border-radius: 44% 44% 41% 41% / 10% 10% 16% 16%;
-  background:
-    linear-gradient(90deg,
-      rgba(30, 17, 3, 0.62) 0%,
-      rgba(255, 255, 255, 0.04) 18%,
-      rgba(255, 255, 255, 0.42) 35%,
-      rgba(255, 255, 255, 0.05) 48%,
-      rgba(255, 255, 255, 0.18) 64%,
-      rgba(25, 13, 2, 0.25) 84%,
-      rgba(18, 9, 2, 0.68) 100%),
-    linear-gradient(180deg, var(--cup-light) 0%, var(--cup-mid) 15%, var(--cup-mid) 61%, var(--cup-dark) 88%, var(--cup-deep) 100%);
-  box-shadow:
-    inset 0 12rpx 18rpx rgba(255, 248, 214, 0.35),
-    inset 0 -30rpx 38rpx rgba(31, 16, 2, 0.45),
-    inset 4rpx 0 10rpx rgba(255, 255, 255, 0.15),
-    inset -5rpx 0 12rpx rgba(0, 0, 0, 0.28),
-    0 30rpx 48rpx rgba(0, 0, 0, 0.46);
-}
-.cup-rim {
-  position: absolute;
-  top: 0;
-  right: 8rpx;
-  left: 8rpx;
-  z-index: 2;
-  height: 126rpx;
-  border: 4rpx solid rgba(255, 246, 214, 0.72);
+  width: 430rpx;
+  height: 350rpx;
+  border: 2rpx solid rgba(97, 145, 104, 0.32);
   border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-light), var(--cup-mid) 58%, var(--cup-dark));
-  box-shadow:
-    inset 0 3rpx 5rpx rgba(255, 255, 255, 0.64),
-    0 10rpx 18rpx rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation: rattle-ring 900ms ease-out infinite;
 }
-.cup-opening {
-  position: absolute;
-  top: 15rpx;
-  right: 18rpx;
-  bottom: 19rpx;
-  left: 18rpx;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 62%, #040916 0%, #091326 53%, #1c2b47 100%);
-  box-shadow:
-    inset 0 11rpx 19rpx rgba(0, 0, 0, 0.76),
-    inset 0 -4rpx 6rpx rgba(255, 225, 168, 0.14),
-    0 2rpx 2rpx rgba(255, 255, 255, 0.2);
-}
-.cup-band {
-  position: absolute;
-  top: 182rpx;
-  right: 0;
-  left: 0;
-  z-index: 1;
+.ring-two { width: 530rpx; height: 430rpx; animation-delay: 180ms; }
+.gesture-guide {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  height: 74rpx;
-  border-radius: 48% / 9rpx;
-  background: linear-gradient(180deg, var(--band-a) 0%, var(--band-b) 46%, var(--band-c) 100%);
-  border-top: 1rpx solid rgba(255, 255, 255, 0.16);
-  border-bottom: 1rpx solid rgba(0, 0, 0, 0.5);
-  box-shadow:
-    0 6rpx 12rpx rgba(0, 0, 0, 0.34),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.14);
-}
-.cup-emblem {
-  width: 24rpx;
-  height: 24rpx;
-  border: 2rpx solid var(--emblem);
-  border-radius: 4rpx;
-  transform: rotate(45deg);
-  box-shadow: 0 0 12rpx rgba(240, 210, 140, 0.3);
-}
-.cup-shine {
-  position: absolute;
-  top: 54rpx;
-  left: 60rpx;
-  width: 40rpx;
-  height: 236rpx;
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-shine), transparent 86%);
-  transform: rotate(3deg);
-}
-.cup-edge-light {
-  position: absolute;
-  top: 82rpx;
-  right: 46rpx;
-  width: 14rpx;
-  height: 190rpx;
-  border-radius: 50%;
-  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.24) 44%, transparent);
-}
-.cup-foot {
-  position: absolute;
-  right: 28rpx;
-  bottom: 0;
-  left: 28rpx;
-  z-index: 1;
-  height: 66rpx;
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--cup-dark), var(--cup-deep));
-  box-shadow:
-    inset 0 4rpx 8rpx rgba(255, 255, 255, 0.12),
-    0 18rpx 24rpx rgba(0, 0, 0, 0.42);
-}
-
-.skin-gold,
-.swatch-gold {
-  --cup-deep: #63400d;
-  --cup-dark: #a37027;
-  --cup-mid: #d3a64e;
-  --cup-light: #f7e2a1;
-  --cup-shine: rgba(255, 249, 220, 0.55);
-  --rim-inner: #392708;
-  --band-a: #0b0e12;
-  --band-b: #3d4348;
-  --band-c: #14181c;
-  --emblem: #dcbc72;
-}
-.skin-jade,
-.swatch-jade {
-  --cup-deep: #0a3327;
-  --cup-dark: #175741;
-  --cup-mid: #2f8061;
-  --cup-light: #93d3b2;
-  --cup-shine: rgba(226, 255, 240, 0.5);
-  --rim-inner: #062218;
-  --band-a: #07130e;
-  --band-b: #2c4a3d;
-  --band-c: #0c1d16;
-  --emblem: #a7e3c3;
-}
-.skin-cinnabar,
-.swatch-cinnabar {
-  --cup-deep: #510a14;
-  --cup-dark: #8a1824;
-  --cup-mid: #bc3840;
-  --cup-light: #ef9488;
-  --cup-shine: rgba(255, 224, 214, 0.46);
-  --rim-inner: #32050c;
-  --band-a: #160a0d;
-  --band-b: #4b282b;
-  --band-c: #1d0d11;
-  --emblem: #f0c78d;
-}
-.skin-midnight,
-.swatch-midnight {
-  --cup-deep: #0d1420;
-  --cup-dark: #253043;
-  --cup-mid: #4c5b72;
-  --cup-light: #aab9cf;
-  --cup-shine: rgba(233, 242, 255, 0.5);
-  --rim-inner: #070c15;
-  --band-a: #080b11;
-  --band-b: #333b48;
-  --band-c: #10151d;
-  --emblem: #d5deeb;
-}
-
-.result-line {
-  position: relative;
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 72rpx;
-  color: rgba(235, 222, 193, 0.78);
-  font-size: 24rpx;
-  line-height: 1.5;
-  text-align: center;
-}
-.controls {
-  position: relative;
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4rpx 20rpx 6rpx;
-}
-.drag-guide,
-.side-control,
-.shake-control {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.drag-guide,
-.side-control {
-  width: 142rpx;
   gap: 12rpx;
-  opacity: 0.58;
-  transition: opacity 180ms ease;
-}
-.drag-guide.active {
-  opacity: 1;
-}
-.drag-arrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 84rpx;
-  height: 84rpx;
-  border: 1rpx solid rgba(226, 202, 147, 0.26);
-  border-radius: 50%;
-  color: #dcc58f;
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 40rpx;
-  line-height: 1;
-}
-.drag-guide.active .drag-arrow {
-  border-color: rgba(235, 205, 138, 0.58);
-  color: #f4dfae;
-  box-shadow: 0 0 26rpx rgba(223, 184, 103, 0.13);
-}
-.round-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 84rpx;
-  height: 84rpx;
-  margin: 0;
-  padding: 0;
-  border: 1rpx solid rgba(224, 201, 143, 0.32);
-  border-radius: 50%;
-  color: #e6d3a4;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 2rpx 8rpx rgba(255, 255, 255, 0.05);
-  font-size: 36rpx;
-  line-height: 1;
-}
-.round-button::after,
-.shake-button::after,
-.count-option::after {
-  border: 0;
-}
-.round-button[disabled] {
-  opacity: 0.32;
-}
-.control-label {
-  color: rgba(226, 211, 177, 0.68);
+  min-height: 58rpx;
+  padding: 0 20rpx 24rpx;
+  color: var(--ui-muted);
   font-size: 21rpx;
+  letter-spacing: 1rpx;
 }
-.shake-control {
-  gap: 10rpx;
-}
+.gesture-guide.active { color: var(--ui-primary); }
+.gesture-mark { width: 12rpx; height: 12rpx; margin-top: 5rpx; border-top: 2rpx solid currentColor; border-left: 2rpx solid currentColor; transform: rotate(45deg); }
+.gesture-mark.downward { margin-top: -5rpx; transform: rotate(225deg); }
+.action-area { flex: none; padding: 28rpx 10rpx 0; }
+.status-copy { min-height: 110rpx; text-align: center; }
+.status-title { display: block; color: var(--ui-text); font-size: 31rpx; font-weight: 600; line-height: 1.5; letter-spacing: 1rpx; }
+.status-hint { display: block; margin-top: 8rpx; color: var(--ui-secondary); font-size: 23rpx; line-height: 1.6; }
 .shake-button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 166rpx;
-  height: 166rpx;
-  margin: 0;
-  padding: 0;
-  border: 7rpx solid rgba(226, 226, 216, 0.84);
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 28%, #ff8a76 0%, #df2c3d 38%, #b31228 68%, #7e0b1c 100%);
-  box-shadow:
-    0 0 0 5rpx rgba(120, 124, 126, 0.5),
-    0 18rpx 34rpx rgba(0, 0, 0, 0.52),
-    inset 0 8rpx 16rpx rgba(255, 190, 170, 0.35),
-    inset 0 -12rpx 20rpx rgba(80, 0, 12, 0.45);
-  transition: transform 120ms ease, opacity 120ms ease;
-}
-.shake-button:active {
-  transform: scale(0.96);
-}
-.shake-button[disabled] {
-  opacity: 0.82;
-}
-.shake-text {
-  color: #fff4e8;
-  font-size: 50rpx;
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: 0 4rpx 8rpx rgba(92, 0, 12, 0.5);
-}
-.shake-caption {
-  color: rgba(226, 211, 177, 0.5);
-  font-size: 20rpx;
-  white-space: nowrap;
-}
-.footer-tip {
-  position: relative;
-  z-index: 8;
-  margin-top: 18rpx;
-  color: rgba(214, 198, 164, 0.44);
-  font-size: 21rpx;
-  text-align: center;
-}
-
-.settings-label {
-  display: block;
-  margin: 6rpx 0 16rpx;
-  color: var(--ui-text);
-  font-size: 26rpx;
-  font-weight: 600;
-}
-.count-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 18rpx;
-  margin: 0 0 28rpx;
-}
-.count-option {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6rpx;
+  width: 100%;
   height: 104rpx;
   margin: 0;
-  padding: 0;
-  border: 2rpx solid var(--ui-border);
-  border-radius: 20rpx;
-  color: var(--ui-text);
-  background: var(--ui-inset);
-  line-height: 104rpx;
-}
-.count-option.active {
-  border-color: var(--ui-primary);
-  color: var(--ui-primary);
-  background: var(--ui-primary-soft);
-}
-.count-number {
-  font-size: 38rpx;
-  font-weight: 700;
-}
-.count-unit {
-  font-size: 22rpx;
-}
-.skin-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14rpx;
-  margin-bottom: 24rpx;
-}
-.skin-option {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  margin: 0;
-  padding: 18rpx 6rpx 14rpx;
-  border: 2rpx solid var(--ui-border);
-  border-radius: 20rpx;
-  background: var(--ui-inset);
-  line-height: 1;
-}
-.skin-option.active {
-  border-color: var(--ui-primary);
-  background: var(--ui-primary-soft);
-}
-.skin-swatch {
-  position: relative;
-  width: 76rpx;
-  height: 64rpx;
-  border-radius: 8rpx 8rpx 15rpx 15rpx;
-  background: linear-gradient(180deg,
-    var(--cup-light) 0%,
-    var(--cup-mid) 26%,
-    var(--cup-dark) 82%,
-    var(--cup-deep) 100%);
-  box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.5), 0 5rpx 9rpx rgba(20, 40, 25, 0.2);
-}
-.swatch-rim {
-  position: absolute;
-  top: -5rpx;
-  right: -2rpx;
-  left: -2rpx;
-  height: 15rpx;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 45%,
-    var(--rim-inner) 0 38%,
-    var(--cup-light) 48% 64%,
-    var(--cup-dark) 100%);
-}
-.swatch-band {
-  position: absolute;
-  top: 26rpx;
-  right: 0;
-  left: 0;
-  height: 15rpx;
-  background: linear-gradient(180deg, var(--band-a), var(--band-b) 50%, var(--band-c));
-}
-.skin-name {
-  color: var(--ui-secondary);
-  font-size: 22rpx;
-}
-.skin-option.active .skin-name {
-  color: var(--ui-primary);
+  padding: 0 32rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.5);
+  border-radius: 30rpx;
+  color: #fffdf4;
+  background: linear-gradient(120deg, #45785b, var(--ui-primary) 68%, #204d3a);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.22), 0 12rpx 26rpx rgba(34, 84, 53, 0.17);
+  font-size: 31rpx;
   font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 3rpx;
+  transition: transform 150ms ease, opacity 150ms ease;
 }
-.settings-note {
-  display: block;
-  margin-bottom: 26rpx;
-  color: var(--ui-secondary);
-  font-size: 23rpx;
-  line-height: 1.6;
+.button-arrow { position: absolute; right: 32rpx; font-size: 33rpx; font-weight: 400; opacity: 0.7; }
+.roll-icon { position: relative; width: 34rpx; height: 34rpx; border: 2rpx solid rgba(255, 253, 244, 0.85); border-radius: 9rpx; transform: rotate(-12deg); }
+.roll-pip { position: absolute; width: 5rpx; height: 5rpx; border-radius: 50%; background: #fffdf4; }
+.pip-top { top: 5rpx; left: 5rpx; }
+.pip-center { top: 12rpx; left: 12rpx; }
+.pip-bottom { right: 5rpx; bottom: 5rpx; }
+.shake-button.is-shaking { opacity: 0.75; }
+.is-shaking .roll-icon { animation: status-pulse 450ms ease-in-out infinite alternate; }
+.shake-button:active, .settings-button:active { transform: scale(0.98); }
+.settings-button[disabled] { opacity: 0.45; }
+.footer-tip { display: block; margin-top: 24rpx; color: var(--ui-muted); font-size: 21rpx; line-height: 1.5; text-align: center; }
+.settings-button::after, .room-pill::after, .shake-button::after, .count-option::after, .skin-option::after { border: 0; }
+.settings-preview { display: flex; align-items: center; gap: 24rpx; min-height: 200rpx; margin: 0 0 28rpx; padding: 18rpx 24rpx; border: 1rpx solid var(--ui-glass-edge); border-radius: 28rpx; background: linear-gradient(135deg, #edf3e7, #f7f9f0); }
+.preview-art { display: flex; flex: none; align-items: center; justify-content: center; width: 210rpx; height: 170rpx; }
+.preview-copy { min-width: 0; }
+.preview-eyebrow { display: block; color: var(--ui-secondary); font-size: 21rpx; letter-spacing: 2rpx; }
+.preview-name { display: block; margin: 10rpx 0; color: var(--ui-primary-dark); font-size: 38rpx; font-weight: 600; }
+.preview-caption { display: block; color: var(--ui-secondary); font-size: 22rpx; line-height: 1.5; }
+.settings-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
+.settings-label { color: var(--ui-text); font-size: 26rpx; font-weight: 600; }
+.settings-section-note { color: var(--ui-muted); font-size: 21rpx; }
+.count-grid { display: flex; gap: 12rpx; margin-bottom: 30rpx; }
+.count-option { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; height: 80rpx; margin: 0; padding: 0; border: 1rpx solid var(--ui-border); border-radius: 22rpx; color: var(--ui-secondary); background: rgba(242, 246, 238, 0.8); font-size: 31rpx; line-height: 1; }
+.count-option.active { border-color: var(--ui-primary); color: #fff; background: var(--ui-primary); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.16), 0 6rpx 12rpx rgba(28, 89, 69, 0.12); }
+.skin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12rpx; margin-bottom: 22rpx; }
+.skin-option { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12rpx; min-width: 0; margin: 0; padding: 18rpx 4rpx; border: 2rpx solid var(--ui-border); border-radius: 24rpx; background: #f4f7ef; line-height: 1.4; }
+.skin-option.active { border-color: var(--ui-primary); background: var(--ui-primary-soft); }
+.skin-art { display: flex; align-items: center; justify-content: center; width: 100%; height: 94rpx; }
+.skin-name { color: var(--ui-secondary); font-size: 23rpx; }
+.skin-option.active .skin-name { color: var(--ui-primary); font-weight: 600; }
+.selection-check { position: absolute; top: 6rpx; right: 6rpx; display: flex; align-items: center; justify-content: center; width: 25rpx; height: 25rpx; border-radius: 50%; color: #fff; background: var(--ui-primary); font-size: 17rpx; line-height: 1; }
+.settings-note { display: block; margin-bottom: 22rpx; color: var(--ui-secondary); font-size: 22rpx; line-height: 1.6; }
+.settings-done { padding-bottom: 4rpx; }
+@keyframes status-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes rattle-ring {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.72); }
+  25% { opacity: 0.65; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sound-ring, .status-badge.rolling .status-dot, .is-shaking .roll-icon { animation: none; }
+  .cup-drag.settling, .dice-layer, .cup-shadow, .shake-button, .settings-button { transition: none; }
 }
 </style>

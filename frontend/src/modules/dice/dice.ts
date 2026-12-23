@@ -12,6 +12,8 @@ export const CUP_OPEN_RATIO = 0.34
 
 const GRAVITY_MS2 = 9.80665
 
+export const CUP_LIFT_RPX = 226
+
 export const CUP_SKINS = [
   { id: 'gold', name: '流金' },
   { id: 'jade', name: '翡翠' },
@@ -95,36 +97,36 @@ export interface DiePlacement {
 
 // 骰子停在斜俯视桌面上，按数量错落摆放，避免排成一条直线。
 const DIE_PLACEMENTS: Record<number, readonly DiePlacement[]> = {
-  1: [{ x: 0, y: 4, rotate: -7 }],
+  1: [{ x: 0, y: 30, rotate: -5 }],
   2: [
-    { x: -46, y: 14, rotate: -10 },
-    { x: 46, y: -4, rotate: 8 },
+    { x: -52, y: 26, rotate: -8 },
+    { x: 52, y: 18, rotate: 6 },
   ],
   3: [
-    { x: -78, y: 20, rotate: -12 },
-    { x: 2, y: -8, rotate: 7 },
-    { x: 78, y: 22, rotate: -4 },
+    { x: -98, y: 22, rotate: -8 },
+    { x: 0, y: 10, rotate: 5 },
+    { x: 98, y: 26, rotate: -4 },
   ],
   4: [
-    { x: -72, y: 16, rotate: -12 },
-    { x: 12, y: -8, rotate: 6 },
-    { x: 76, y: 22, rotate: 10 },
-    { x: -4, y: 72, rotate: -6 },
+    { x: -52, y: -10, rotate: -8 },
+    { x: 52, y: -6, rotate: 6 },
+    { x: -48, y: 80, rotate: 5 },
+    { x: 54, y: 84, rotate: -6 },
   ],
   5: [
-    { x: -94, y: 18, rotate: -12 },
-    { x: -16, y: -8, rotate: 8 },
-    { x: 62, y: 6, rotate: -5 },
-    { x: -48, y: 72, rotate: 8 },
-    { x: 38, y: 74, rotate: -10 },
+    { x: -98, y: -10, rotate: -8 },
+    { x: 0, y: -14, rotate: 4 },
+    { x: 98, y: -4, rotate: -4 },
+    { x: -50, y: 80, rotate: 5 },
+    { x: 52, y: 84, rotate: -6 },
   ],
   6: [
-    { x: -94, y: 16, rotate: -13 },
-    { x: -18, y: -8, rotate: 6 },
-    { x: 60, y: 4, rotate: -4 },
-    { x: -64, y: 72, rotate: 8 },
-    { x: 12, y: 58, rotate: -9 },
-    { x: 78, y: 76, rotate: 10 },
+    { x: -98, y: -12, rotate: -8 },
+    { x: 0, y: -14, rotate: 4 },
+    { x: 98, y: -6, rotate: -4 },
+    { x: -98, y: 80, rotate: 5 },
+    { x: 0, y: 76, rotate: -5 },
+    { x: 98, y: 84, rotate: 6 },
   ],
 }
 

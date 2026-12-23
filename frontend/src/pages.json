@@ -56,8 +56,8 @@
       "path": "modules/dice/pages/index",
       "style": {
         "navigationBarTitleText": "吹牛骰子",
-        "navigationBarBackgroundColor": "#ffffff",
-        "backgroundColor": "#080d1f"
+        "navigationBarBackgroundColor": "#fbfaf5",
+        "backgroundColor": "#f4f7f3"
       }
     }
   ],
