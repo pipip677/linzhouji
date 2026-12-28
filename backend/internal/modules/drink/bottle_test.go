@@ -40,8 +40,23 @@ func TestService_Bottle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if board.Members[1].Balance != 7 || board.Members[1].DrunkTotal != 27 {
+	if board.Members[1].Balance != 7 || board.Members[1].DrunkTotal != 27 || board.Members[1].ClearedBottles != 1 {
 		t.Fatalf("划瓶后的累计错误: %+v", board.Members[1])
+	}
+	topCard, totalCard := RankCard{}, RankCard{}
+	for _, card := range board.RankCards {
+		switch card.Kind {
+		case RankTopBalance:
+			topCard = card
+		case RankTotalBottles:
+			totalCard = card
+		}
+	}
+	if topCard.UserID != f.member.ID || topCard.ValueText != "1 瓶" {
+		t.Fatalf("酒王应按手动划掉的 1 瓶计算: %+v", topCard)
+	}
+	if totalCard.ValueText != "共 1 瓶" {
+		t.Fatalf("本轮进度应按手动划瓶计算: %+v", totalCard)
 	}
 	// 撤销不删除原记录，酒账和统计恢复，日志保留类型
 	err = f.drinkSvc.RevokeRecord(ctx, f.room.Code, f.owner.ID, bottle.ID)
@@ -52,8 +67,13 @@ func TestService_Bottle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if board.Members[1].Balance != 27 {
-		t.Fatalf("撤销后余额错误: %+v", board.Members[1])
+	if board.Members[1].Balance != 27 || board.Members[1].ClearedBottles != 0 {
+		t.Fatalf("撤销后余额或划瓶数错误: %+v", board.Members[1])
+	}
+	for _, card := range board.RankCards {
+		if card.Kind == RankTopBalance || card.Kind == RankTotalBottles {
+			t.Fatalf("撤销唯一划瓶后不应再保留酒王或进度卡片: %+v", card)
+		}
 	}
 	records, _, err := f.drinkSvc.RecordsPage(ctx, f.room.Code, f.owner.ID, 0, 100)
 	if err != nil {

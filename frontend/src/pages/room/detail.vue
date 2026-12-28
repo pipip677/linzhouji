@@ -42,7 +42,20 @@
         <text v-if="locationText" class="room-location">
           {{ locationText }}
         </text>
+        <view class="overview-actions">
+          <UiButton
+            size="small"
+            variant="light"
+            :block="false"
+            :loading="exporting"
+            :disabled="!canExport"
+            @click="exportBill"
+          >
+            导出账单
+          </UiButton>
+        </view>
       </UiCard>
+      <BottlePodium v-if="score" :members="score.members" />
       <view
         v-if="snapshot.room.status === 'active'"
         class="dice-entry"
@@ -165,6 +178,7 @@
         @close="selectedMember = null"
         @saved="scoreSaved"
       />
+      <BillExportCanvas ref="billExportRef" />
     </template>
     <UiEmpty
       v-else
@@ -204,6 +218,9 @@ import {
 import RunningLedger from '@/modules/drink/components/running-ledger.vue'
 import BottleSheet from '@/modules/drink/components/bottle-sheet.vue'
 import RecordLogSheet from '@/modules/drink/components/record-log-sheet.vue'
+import BottlePodium from '@/modules/drink/components/bottle-podium.vue'
+import BillExportCanvas from '@/modules/drink/components/bill-export-canvas.vue'
+import { buildBillExportData } from '@/modules/drink/bill-export'
 import { useAuth } from '@/store/auth'
 import type {
   DrinkRecord,
@@ -228,6 +245,8 @@ const showMembers = ref(false)
 const showLogs = ref(false)
 const bottleMember = ref<MemberScore | null>(null)
 const selectedMember = ref<RoomMember | MemberScore | null>(null)
+const billExportRef = ref<InstanceType<typeof BillExportCanvas> | null>(null)
+const exporting = ref(false)
 const loading = ref(true)
 const loadError = ref('')
 const { state: authState, ensureLogin } = useAuth()
@@ -256,6 +275,9 @@ const canScore = computed(
     snapshot.value?.room.status === 'active' &&
     (myRole.value === 'owner' || myRole.value === 'admin'),
 )
+const canExport = computed(
+  () => Boolean(snapshot.value && score.value && !exporting.value),
+)
 
 onLoad((query) => {
   code.value = String(query?.code ?? '').toUpperCase()
@@ -277,7 +299,8 @@ onShow(() => {
       !bottleMember.value &&
       !showLogs.value &&
       !showSettings.value &&
-      !showEnd.value
+      !showEnd.value &&
+      !exporting.value
     )
       void loadAll(true)
   }, 5000)
@@ -407,6 +430,27 @@ function openBottle(member: MemberScore) {
 async function bottleSaved() {
   bottleMember.value = null
   await loadAll()
+}
+
+async function exportBill() {
+  if (!billExportRef.value || !snapshot.value || !score.value) return
+  exporting.value = true
+  try {
+    await billExportRef.value.exportImage(
+      buildBillExportData({
+        title: displayTitle.value,
+        roomCode: snapshot.value.room.code,
+        statusText: snapshot.value.room.status === 'closed' ? '已结束' : '进行中',
+        bottleSize: snapshot.value.room.settings.bottleSize,
+        unitName: snapshot.value.room.settings.unitName,
+        initialScore: snapshot.value.room.settings.initialScore,
+        members: score.value.members,
+        records: records.value,
+      }),
+    )
+  } finally {
+    exporting.value = false
+  }
 }
 </script>
 <style scoped>
@@ -560,6 +604,11 @@ async function bottleSaved() {
   color: #bdd7c9;
   font-size: 24rpx;
 }
+.overview-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24rpx;
+}
 .stats-grid {
   display: flex;
   flex-wrap: wrap;
@@ -569,6 +618,9 @@ async function bottleSaved() {
 .stat-card {
   width: calc(50% - 8rpx);
   min-width: 0;
+}
+.stat-card:last-child:nth-child(odd) {
+  width: 100%;
 }
 .stat-label {
   display: block;
