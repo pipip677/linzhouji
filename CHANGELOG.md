@@ -2,6 +2,8 @@
 
 项目变更记录已按日期拆分到 [`changelog/`](changelog/) 目录。
 
+- [2026-12-28 吹牛骰子改为正面微俯视](changelog/2026-12-28-dice-front-perspective.md)
+- [2026-12-28 首页更多聚会方式改为固定两列](changelog/2026-12-28-home-tool-cards-side-by-side.md)
 - [2026-12-28 喝酒账单导出与划瓶酒王榜](changelog/2026-12-28-drink-bill-export-podium.md)
 - [2026-12-23 摇骰子页面视觉重设计](changelog/2026-12-23-dice-liquid-table.md)
 - [2026-12-18 骰子手机摇动、拖动开盅与俯视画面](changelog/2026-12-18-dice-shake-and-drag-cup.md)

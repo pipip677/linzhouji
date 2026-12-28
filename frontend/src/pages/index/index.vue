@@ -603,18 +603,17 @@ onShow(() => {
   font-weight: 650;
 }
 .tool-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
   gap: 20rpx;
 }
-/* 尺寸放在普通 view 上：UiCard 是自定义组件，类会同时落到宿主与内层节点，
-   直接给它 flex-basis + padding 会按 content-box 撑宽，导致两列换行。 */
 .tool-cell {
-  flex: 0 0 calc(50% - 10rpx);
   min-width: 0;
 }
 .tool-card {
   width: 100%;
+  min-width: 0;
 }
 .tool-title {
   display: block;
