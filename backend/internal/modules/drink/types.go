@@ -17,14 +17,15 @@ type Record struct {
 
 // MemberScore 成员记分汇总行，对应 proto MemberScore。
 type MemberScore struct {
-	UserID     int64       `json:"userId"`
-	Nickname   string      `json:"nickname"`
-	AvatarURL  string      `json:"avatarUrl"`
-	Role       string      `json:"role"`
-	Balance    int64       `json:"balance"`
-	DrunkTotal int64       `json:"drunkTotal"`
-	Display    BottleUnits `json:"display"`
-	IsGuest    bool        `json:"isGuest"`
+	UserID         int64       `json:"userId"`
+	Nickname       string      `json:"nickname"`
+	AvatarURL      string      `json:"avatarUrl"`
+	Role           string      `json:"role"`
+	Balance        int64       `json:"balance"`
+	DrunkTotal     int64       `json:"drunkTotal"`
+	ClearedBottles int64       `json:"clearedBottles"`
+	Display        BottleUnits `json:"display"`
+	IsGuest        bool        `json:"isGuest"`
 }
 
 // ScoreView 房间记分视图：成员汇总 + 统计卡片。

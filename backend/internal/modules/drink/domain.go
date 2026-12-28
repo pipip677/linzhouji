@@ -65,6 +65,9 @@ func Aggregate(records []RecordDelta, initialScore int32) map[int64]MemberTotals
 		t := out[r.TargetUserID]
 		t.UserID = r.TargetUserID
 		t.Balance += int64(r.Delta)
+		if r.Kind == RecordBottle {
+			t.ClearedBottles++
+		}
 		if r.Delta > 0 {
 			t.DrunkTotal += int64(r.Delta)
 		}
@@ -84,22 +87,24 @@ func Aggregate(records []RecordDelta, initialScore int32) map[int64]MemberTotals
 type RecordDelta struct {
 	TargetUserID int64
 	Delta        int32
+	Kind         string
 }
 
 // MemberTotals 排名输入：service 层从流水聚合后传入。
 type MemberTotals struct {
-	UserID     int64
-	Nickname   string
-	Balance    int64 // 当前余额（个，可负）
-	DrunkTotal int64 // 累计喝酒（正向流水和）
+	UserID         int64
+	Nickname       string
+	Balance        int64 // 当前余额（个，可负）
+	DrunkTotal     int64 // 累计正向流水（个，保留用于原始喝酒量）
+	ClearedBottles int64 // 手动划掉且未撤销的瓶数
 }
 
 // RankCard 房间统计卡片，ValueText 已预格式化，前端直接展示。
 type RankCard struct {
-	Kind     string `json:"kind"`
-	Title    string `json:"title"`
-	UserID   int64  `json:"userId"`
-	Nickname string `json:"nickname"`
+	Kind      string `json:"kind"`
+	Title     string `json:"title"`
+	UserID    int64  `json:"userId"`
+	Nickname  string `json:"nickname"`
 	ValueText string `json:"valueText"`
 }
 
@@ -113,17 +118,17 @@ const (
 // BuildRankCards 生成统计卡片。members 的传入顺序即并列时的优先级
 // （service 层按首次达到该数值的时间排序）。无人满足的卡片不返回。
 func BuildRankCards(members []MemberTotals, bottleSize int32) []RankCard {
-	cards := make([]RankCard, 0, 4)
+	cards := make([]RankCard, 0, 3)
 	if len(members) == 0 {
 		return cards
 	}
 
-	// 喝酒最多：只认真喝进去的量（DrunkTotal），冲减不影响排名。
-	if top := maxBy(members, func(m MemberTotals) int64 { return m.DrunkTotal }); top.DrunkTotal > 0 {
+	// 场上酒王：以手动划掉的完整瓶数为准，零散个数不提前计瓶。
+	if top := maxBy(members, func(m MemberTotals) int64 { return m.ClearedBottles }); top.ClearedBottles > 0 {
 		cards = append(cards, RankCard{
-			Kind: RankDrunkMost, Title: "喝酒最多",
+			Kind: RankTopBalance, Title: "场上酒王",
 			UserID: top.UserID, Nickname: top.Nickname,
-			ValueText: formatUnits(top.DrunkTotal, bottleSize),
+			ValueText: fmt.Sprintf("%d 瓶", top.ClearedBottles),
 		})
 	}
 
@@ -136,24 +141,15 @@ func BuildRankCards(members []MemberTotals, bottleSize int32) []RankCard {
 		})
 	}
 
-	// 场上酒王：余额最高者。
-	if top := maxBy(members, func(m MemberTotals) int64 { return m.Balance }); top.Balance > 0 {
-		cards = append(cards, RankCard{
-			Kind: RankTopBalance, Title: "场上酒王",
-			UserID: top.UserID, Nickname: top.Nickname,
-			ValueText: formatUnits(top.Balance, bottleSize),
-		})
-	}
-
-	// 本轮进度：全员累计喝酒换算总瓶数。
-	var totalDrunk int64
+	// 本轮进度：全员有效划瓶数之和，必须以手动划掉的瓶子结算。
+	var totalCleared int64
 	for _, m := range members {
-		totalDrunk += m.DrunkTotal
+		totalCleared += m.ClearedBottles
 	}
-	if totalDrunk > 0 {
+	if totalCleared > 0 {
 		cards = append(cards, RankCard{
 			Kind: RankTotalBottles, Title: "本轮进度",
-			ValueText: fmt.Sprintf("共 %s", formatUnits(totalDrunk, bottleSize)),
+			ValueText: fmt.Sprintf("共 %d 瓶", totalCleared),
 		})
 	}
 	return cards

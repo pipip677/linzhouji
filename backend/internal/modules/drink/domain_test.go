@@ -53,9 +53,9 @@ func TestCanApply(t *testing.T) {
 
 func TestBuildRankCards(t *testing.T) {
 	members := []MemberTotals{
-		{UserID: 1, Nickname: "张三", Balance: 43, DrunkTotal: 50},
-		{UserID: 2, Nickname: "李四", Balance: -23, DrunkTotal: 30},
-		{UserID: 3, Nickname: "王五", Balance: 10, DrunkTotal: 20},
+		{UserID: 1, Nickname: "张三", Balance: 43, DrunkTotal: 50, ClearedBottles: 2},
+		{UserID: 2, Nickname: "李四", Balance: -23, DrunkTotal: 30, ClearedBottles: 4},
+		{UserID: 3, Nickname: "王五", Balance: 10, DrunkTotal: 20, ClearedBottles: 3},
 	}
 	cards := BuildRankCards(members, 20)
 
@@ -64,22 +64,22 @@ func TestBuildRankCards(t *testing.T) {
 		byKind[c.Kind] = c
 	}
 
-	if got := byKind[RankDrunkMost]; got.UserID != 1 || got.ValueText != "2 瓶 10 个" {
-		t.Fatalf("喝酒最多卡片错误: %+v", got)
+	if _, ok := byKind[RankDrunkMost]; ok {
+		t.Fatalf("不应再按未结算的总量生成喝酒最多卡片: %+v", byKind[RankDrunkMost])
 	}
 	if got := byKind[RankDebtMost]; got.UserID != 2 || got.ValueText != "欠 1 瓶 3 个" {
 		t.Fatalf("欠得最多卡片错误: %+v", got)
 	}
-	if got := byKind[RankTopBalance]; got.UserID != 1 {
-		t.Fatalf("场上酒王应是余额最高的张三: %+v", got)
+	if got := byKind[RankTopBalance]; got.UserID != 2 || got.ValueText != "4 瓶" {
+		t.Fatalf("场上酒王应按手动划瓶数选出李四: %+v", got)
 	}
-	if got := byKind[RankTotalBottles]; got.ValueText != "共 5 瓶" {
-		t.Fatalf("本轮进度应按累计喝酒 100 个=5 瓶: %+v", got)
+	if got := byKind[RankTotalBottles]; got.ValueText != "共 9 瓶" {
+		t.Fatalf("本轮进度应按有效划瓶总数 9 瓶: %+v", got)
 	}
 }
 
 func TestBuildRankCardsHidesEmptyCards(t *testing.T) {
-	// 全员无欠账、无喝酒：只可能没有卡片。
+	// 全员无欠账、无划瓶：没有可展示的统计卡片。
 	cards := BuildRankCards([]MemberTotals{
 		{UserID: 1, Nickname: "张三", Balance: 0, DrunkTotal: 0},
 	}, 20)
@@ -90,12 +90,12 @@ func TestBuildRankCardsHidesEmptyCards(t *testing.T) {
 
 func TestBuildRankCardsTieKeepsFirst(t *testing.T) {
 	members := []MemberTotals{
-		{UserID: 1, Nickname: "先到者", Balance: 20, DrunkTotal: 30},
-		{UserID: 2, Nickname: "后到者", Balance: 20, DrunkTotal: 30},
+		{UserID: 1, Nickname: "先到者", Balance: 20, ClearedBottles: 2},
+		{UserID: 2, Nickname: "后到者", Balance: 20, ClearedBottles: 2},
 	}
 	cards := BuildRankCards(members, 20)
 	for _, c := range cards {
-		if c.Kind == RankDrunkMost && c.UserID != 1 {
+		if c.Kind == RankTopBalance && c.UserID != 1 {
 			t.Fatalf("并列时应保留传入顺序（先到者在前），实际: %d", c.UserID)
 		}
 	}

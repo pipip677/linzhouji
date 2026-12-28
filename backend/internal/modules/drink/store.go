@@ -97,18 +97,20 @@ func (s *Store) RevokeRecordTx(ctx context.Context, tx DBTX, roomID, recordID, o
 
 // memberAgg 聚合查询行。
 type memberAgg struct {
-	userID     int64
-	balance    int64
-	drunkTotal int64
+	userID         int64
+	balance        int64
+	drunkTotal     int64
+	clearedBottles int64
 }
 
 // AggregateTx 按用户聚合有效流水（排除已撤销），balance=Σdelta，
-// drunkTotal=Σ 正向 delta。
+// drunkTotal=Σ 正向 delta，clearedBottles=有效划瓶记录数。
 func (s *Store) AggregateTx(ctx context.Context, tx DBTX, roomID int64) ([]memberAgg, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT target_user_id,
 		        COALESCE(SUM(delta), 0) AS balance,
-		        COALESCE(SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END), 0) AS drunk
+		        COALESCE(SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END), 0) AS drunk,
+		        COALESCE(SUM(CASE WHEN kind = 'bottle' THEN 1 ELSE 0 END), 0) AS cleared_bottles
 		 FROM drink_records
 		 WHERE room_id = ? AND revoked = 0
 		 GROUP BY target_user_id`, roomID)
@@ -120,7 +122,7 @@ func (s *Store) AggregateTx(ctx context.Context, tx DBTX, roomID int64) ([]membe
 	out := make([]memberAgg, 0, 8)
 	for rows.Next() {
 		var a memberAgg
-		if err := rows.Scan(&a.userID, &a.balance, &a.drunkTotal); err != nil {
+		if err := rows.Scan(&a.userID, &a.balance, &a.drunkTotal, &a.clearedBottles); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

@@ -47,19 +47,20 @@ message MemberScore {
   string avatar_url = 3;
   string role = 4;
   int64 balance = 5;           // 当前余额（个，可为负）
-  int64 drunk_total = 6;       // 累计喝了多少个（正向流水和，排名口径）
+  int64 drunk_total = 6;       // 累计正向流水（个，保留原始喝酒量）
   BottleUnits display = 7;     // 余额的瓶/个展示
   bool is_guest = 8;           // 手动添加的成员
+  int64 cleared_bottles = 9;   // 有效手动划瓶数，每划掉一瓶计 1 瓶
 }
 
 message MemberScoreView {
   repeated MemberScore members = 1;
-  // 统计卡片：喝酒最多 / 欠得最多 / 酒王 / 总瓶数。
+  // 统计卡片：酒王（按已划瓶数）/ 欠得最多 / 已划瓶进度。
   repeated RankCard rank_cards = 2;
 }
 
 message RankCard {
-  string kind = 1;             // drunk_most | debt_most | top_balance | total_bottles
+  string kind = 1;             // debt_most | top_balance | total_bottles
   string title = 2;
   int64 user_id = 3;           // total_bottles 时为 0
   string nickname = 4;

@@ -29,6 +29,7 @@ func TestValidateDelta(t *testing.T) {
 func TestAggregate(t *testing.T) {
 	records := []RecordDelta{
 		{TargetUserID: 1, Delta: 3},
+		{TargetUserID: 1, Delta: -20, Kind: RecordBottle},
 		{TargetUserID: 2, Delta: 5},
 		{TargetUserID: 1, Delta: -1}, // 冲减，影响余额不影响累计
 		{TargetUserID: 2, Delta: 2},
@@ -36,11 +37,11 @@ func TestAggregate(t *testing.T) {
 	got := Aggregate(records, 0)
 
 	u1 := got[1]
-	if u1.Balance != 2 || u1.DrunkTotal != 3 {
+	if u1.Balance != -18 || u1.DrunkTotal != 3 || u1.ClearedBottles != 1 {
 		t.Fatalf("用户1 聚合错误: %+v", u1)
 	}
 	u2 := got[2]
-	if u2.Balance != 7 || u2.DrunkTotal != 7 {
+	if u2.Balance != 7 || u2.DrunkTotal != 7 || u2.ClearedBottles != 0 {
 		t.Fatalf("用户2 聚合错误: %+v", u2)
 	}
 }

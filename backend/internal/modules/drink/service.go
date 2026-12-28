@@ -159,19 +159,21 @@ func (s *Service) ScoreBoard(ctx context.Context, code string, userID int64) (Sc
 		agg := aggByUser[m.UserID]
 		balance := agg.balance + int64(room.Settings.InitialScore)
 		score := MemberScore{
-			UserID:     m.UserID,
-			Nickname:   m.Nickname,
-			AvatarURL:  m.Avatar,
-			Role:       m.Role,
-			IsGuest:    m.IsGuest,
-			Balance:    balance,
-			DrunkTotal: agg.drunkTotal,
-			Display:    FormatBottleUnits(balance, room.Settings.BottleSize),
+			UserID:         m.UserID,
+			Nickname:       m.Nickname,
+			AvatarURL:      m.Avatar,
+			Role:           m.Role,
+			IsGuest:        m.IsGuest,
+			Balance:        balance,
+			DrunkTotal:     agg.drunkTotal,
+			ClearedBottles: agg.clearedBottles,
+			Display:        FormatBottleUnits(balance, room.Settings.BottleSize),
 		}
 		scores = append(scores, score)
 		totals = append(totals, MemberTotals{
 			UserID: m.UserID, Nickname: m.Nickname,
 			Balance: balance, DrunkTotal: agg.drunkTotal,
+			ClearedBottles: agg.clearedBottles,
 		})
 	}
 

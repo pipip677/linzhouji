@@ -110,6 +110,7 @@ export interface MemberScore {
   role: string
   balance: number
   drunkTotal: number
+  clearedBottles: number
   isGuest: boolean
   display: BottleUnits
 }
