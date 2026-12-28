@@ -95,7 +95,7 @@ export interface DiePlacement {
   rotate: number
 }
 
-// 骰子停在斜俯视桌面上，按数量错落摆放，避免排成一条直线。
+// 骰子停在正面微俯视桌面上，按数量错落摆放，避免排成一条直线。
 const DIE_PLACEMENTS: Record<number, readonly DiePlacement[]> = {
   1: [{ x: 0, y: 30, rotate: -5 }],
   2: [

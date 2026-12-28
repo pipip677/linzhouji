@@ -23,96 +23,114 @@ withDefaults(defineProps<{ skin: CupSkin; size?: 'table' | 'preview' | 'mini'; s
 /* 使用同一模型的百分比结构，让设置预览与桌面材质保持一致。 */
 .dice-cup {
   position: relative;
-  width: 340rpx;
-  height: 320rpx;
+  width: 410rpx;
+  height: 440rpx;
   transform-origin: 50% 88%;
   pointer-events: none;
 }
-.size-preview { width: 168rpx; height: 158rpx; }
-.size-mini { width: 84rpx; height: 79rpx; }
+.size-preview { width: 164rpx; height: 176rpx; }
+.size-mini { width: 76rpx; height: 82rpx; }
 .cup-body {
   position: absolute;
-  top: 13%;
+  top: 7%;
   right: 3%;
   bottom: 8%;
   left: 3%;
   overflow: hidden;
   border: 1rpx solid var(--cup-edge);
-  border-radius: 22% 22% 17% 17% / 10% 10% 10% 10%;
+  border-radius: 14% 14% 15% 15% / 4% 4% 7% 7%;
   background:
-    linear-gradient(90deg, rgba(0, 20, 8, 0.2), transparent 18%, rgba(255, 255, 255, 0.22) 32%, transparent 52%, rgba(255, 255, 255, 0.1) 68%, rgba(0, 20, 8, 0.17)),
+    linear-gradient(90deg, rgba(20, 12, 3, 0.28), transparent 12%, rgba(255, 255, 255, 0.24) 29%, rgba(255, 255, 255, 0.03) 50%, rgba(0, 20, 8, 0.1) 84%, rgba(0, 20, 8, 0.26)),
     linear-gradient(180deg, var(--cup-light), var(--cup-mid) 48%, var(--cup-dark));
-  box-shadow: inset 0 2rpx 1rpx rgba(255, 255, 255, 0.32), inset 0 -12rpx 18rpx rgba(0, 20, 8, 0.12);
+  box-shadow:
+    inset 10rpx 0 16rpx rgba(255, 255, 255, 0.1),
+    inset -22rpx 0 28rpx rgba(0, 20, 8, 0.15),
+    inset 0 2rpx 1rpx rgba(255, 255, 255, 0.34),
+    inset 0 -16rpx 22rpx rgba(0, 20, 8, 0.14);
 }
 .cup-fluting {
   position: absolute;
   inset: 0;
-  opacity: 0.45;
+  opacity: 0.2;
   background: repeating-linear-gradient(90deg, transparent 0%, transparent 6%, rgba(255, 255, 255, 0.09) 6.5%, rgba(0, 25, 10, 0.06) 7%, transparent 8%);
 }
 .cup-highlight {
   position: absolute;
-  top: 5%;
-  bottom: 15%;
-  left: 20%;
-  width: 14%;
+  top: 7%;
+  bottom: 16%;
+  left: 18%;
+  width: 11%;
   border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.19), transparent);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08) 58%, transparent);
 }
 .cup-collar {
   position: absolute;
-  top: 48%;
-  right: -1%;
-  left: -1%;
-  height: 23%;
+  top: 47%;
+  right: 0.5%;
+  left: 0.5%;
+  z-index: 3;
+  height: 16%;
   border-top: 1rpx solid rgba(255, 255, 255, 0.2);
   border-bottom: 1rpx solid rgba(0, 20, 8, 0.2);
-  border-radius: 45% / 12%;
+  border-radius: 50%;
   background: linear-gradient(90deg, var(--band-dark), var(--band-light) 35%, var(--band-mid) 66%, var(--band-dark));
-  box-shadow: 0 3rpx 5rpx rgba(0, 20, 8, 0.1), inset 0 1rpx 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4rpx 7rpx rgba(0, 20, 8, 0.14), inset 0 1rpx 0 rgba(255, 255, 255, 0.18);
 }
 .cup-seal {
   position: absolute;
-  top: 49%;
+  top: 51%;
   left: 50%;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 17%;
-  height: 22%;
+  width: 15%;
+  height: 8%;
   transform: translateX(-50%);
   border: 1rpx solid var(--seal-edge);
   border-radius: 50%;
   background: linear-gradient(135deg, var(--seal-light), var(--seal-dark));
   box-shadow: inset 0 2rpx 2rpx rgba(255, 255, 255, 0.32), 0 3rpx 5rpx rgba(0, 20, 8, 0.18);
 }
-.seal-diamond { width: 29%; height: 29%; border: 1rpx solid var(--seal-mark); border-radius: 2rpx; transform: rotate(45deg); }
+.seal-diamond { width: 26%; height: 42%; border: 1rpx solid var(--seal-mark); border-radius: 2rpx; transform: rotate(45deg); }
 .cup-base {
   position: absolute;
-  right: 0;
+  right: 1%;
   bottom: 0;
-  left: 0;
-  height: 19%;
+  left: 1%;
+  z-index: 3;
+  height: 12%;
   overflow: hidden;
   border: 1rpx solid var(--cup-edge);
   border-radius: 50%;
   background: linear-gradient(180deg, var(--cup-light), var(--cup-mid) 40%, var(--cup-dark));
-  box-shadow: inset 0 3rpx 2rpx rgba(255, 255, 255, 0.24), inset 0 -5rpx 7rpx rgba(0, 20, 8, 0.17), 0 8rpx 10rpx rgba(41, 73, 43, 0.1);
+  box-shadow: inset 0 3rpx 2rpx rgba(255, 255, 255, 0.24), inset 0 -6rpx 8rpx rgba(0, 20, 8, 0.2), 0 8rpx 10rpx rgba(41, 73, 43, 0.1);
 }
-.base-line { position: absolute; top: 25%; right: 3%; bottom: 18%; left: 3%; border-bottom: 1rpx solid rgba(255, 255, 255, 0.28); border-radius: 50%; }
+.base-line { position: absolute; top: 20%; right: 4%; bottom: 24%; left: 4%; border-bottom: 1rpx solid rgba(255, 255, 255, 0.28); border-radius: 50%; }
 .cup-top {
   position: absolute;
   top: 0;
-  right: 3%;
-  left: 3%;
-  height: 28%;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 14%;
   border: 2rpx solid var(--cup-edge);
   border-radius: 50%;
-  background: linear-gradient(160deg, var(--cup-light), var(--cup-mid));
-  box-shadow: inset 0 4rpx 3rpx rgba(255, 255, 255, 0.35), 0 5rpx 5rpx rgba(0, 20, 8, 0.14);
+  background: linear-gradient(90deg, var(--cup-mid), var(--cup-light) 38%, var(--cup-mid) 74%, var(--cup-dark));
+  box-shadow: inset 0 4rpx 3rpx rgba(255, 255, 255, 0.35), 0 6rpx 6rpx rgba(0, 20, 8, 0.16);
 }
-.top-inset { position: absolute; top: 15%; right: 9%; bottom: 19%; left: 9%; border: 1rpx solid rgba(255, 255, 255, 0.23); border-radius: 50%; background: linear-gradient(165deg, var(--cup-mid), var(--cup-light)); box-shadow: inset 0 3rpx 4rpx rgba(0, 20, 8, 0.12); }
-.top-glint { position: absolute; top: 12%; left: 20%; width: 45%; height: 12%; border-radius: 50%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent); }
+.top-inset {
+  position: absolute;
+  top: 18%;
+  right: 8%;
+  bottom: 22%;
+  left: 8%;
+  border: 1rpx solid rgba(255, 255, 255, 0.24);
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--cup-mid), var(--cup-light) 44%, var(--cup-mid));
+  box-shadow: inset 0 3rpx 4rpx rgba(0, 20, 8, 0.12);
+}
+.top-glint { position: absolute; top: 15%; left: 18%; width: 44%; height: 14%; border-radius: 50%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent); }
 .skin-gold {
   --cup-light: #eddbac;
   --cup-mid: #c8ab70;

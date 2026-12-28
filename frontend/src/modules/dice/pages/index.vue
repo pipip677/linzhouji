@@ -51,19 +51,42 @@
               :aria-hidden="!cupLifted"
             >
               <view
-                v-for="(value, index) in values"
+                v-for="(die, index) in dieViews"
                 :key="index"
                 class="die-slot"
                 :style="dieStyles[index]"
-                :aria-label="cupLifted ? `${value} 点` : '骰子'"
+                :aria-label="cupLifted ? `${die.value} 点` : '骰子'"
               >
-                <view class="die">
-                  <view v-for="cell in 9" :key="cell" class="pip-cell">
-                    <view
-                      v-if="hasPip(value, cell - 1)"
-                      class="pip"
-                      :class="{ red: isRedPips(value), large: value === 1 }"
-                    />
+                <view class="die-scene">
+                  <view class="die-shadow" />
+                  <view class="die-cube">
+                    <view class="die-face die-top">
+                      <view v-for="cell in 9" :key="cell" class="pip-cell">
+                        <view
+                          v-if="hasPip(die.value, cell - 1)"
+                          class="pip"
+                          :class="{ red: isRedPips(die.value), large: die.value === 1 }"
+                        />
+                      </view>
+                    </view>
+                    <view class="die-face die-front">
+                      <view v-for="cell in 9" :key="cell" class="pip-cell">
+                        <view
+                          v-if="hasPip(die.frontValue, cell - 1)"
+                          class="pip"
+                          :class="{ red: isRedPips(die.frontValue) }"
+                        />
+                      </view>
+                    </view>
+                    <view class="die-face die-right">
+                      <view v-for="cell in 9" :key="cell" class="pip-cell">
+                        <view
+                          v-if="hasPip(die.sideValue, cell - 1)"
+                          class="pip"
+                          :class="{ red: isRedPips(die.sideValue) }"
+                        />
+                      </view>
+                    </view>
                   </view>
                 </view>
               </view>
@@ -250,6 +273,18 @@ const statusHint = computed(() => {
 const cupDragStyle = computed(() => ({
   transform: `translate3d(0, ${cupOffset.value.toFixed(1)}px, 0)`,
 }))
+
+function adjacentDieValue(value: number, offset: number): number {
+  return ((value - 1 + offset) % 6) + 1
+}
+
+const dieViews = computed(() =>
+  values.value.map((value) => ({
+    value,
+    frontValue: adjacentDieValue(value, 1),
+    sideValue: adjacentDieValue(value, 3),
+  })),
+)
 
 const dieStyles = computed(() =>
   diePlacements(values.value.length).map((placement) => ({
@@ -646,116 +681,136 @@ onUnload(() => {
 }
 .status-badge.ready { color: var(--ui-primary); background: var(--ui-primary-soft); }
 .status-badge.rolling .status-dot { animation: status-pulse 700ms ease-in-out infinite alternate; }
-.table { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 620rpx; }
+.table { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 700rpx; }
 /* 杯与骰子共用固定舞台坐标；弹性留白只发生在舞台外。 */
-.table-stage { position: relative; flex: none; width: 100%; height: 620rpx; }
+.table-stage { position: relative; flex: none; width: 100%; height: 700rpx; }
 .scene-halo {
   position: absolute;
-  top: 60rpx;
+  top: 118rpx;
   left: 50%;
   width: 620rpx;
-  height: 550rpx;
+  height: 620rpx;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(214, 232, 207, 0.56), transparent 66%);
+  background: radial-gradient(ellipse at 50% 42%, rgba(214, 232, 207, 0.62), rgba(225, 239, 219, 0.22) 48%, transparent 72%);
   pointer-events: none;
 }
 .table-orbit {
   position: absolute;
-  top: 92rpx;
+  top: 168rpx;
   left: 50%;
-  width: 500rpx;
-  height: 500rpx;
+  width: 560rpx;
+  height: 560rpx;
   transform: translateX(-50%);
-  border: 1rpx solid rgba(125, 157, 124, 0.09);
+  border: 1rpx solid rgba(125, 157, 124, 0.12);
   border-radius: 50%;
   pointer-events: none;
 }
-.orbit-inner { top: 132rpx; width: 420rpx; height: 420rpx; border-color: rgba(125, 157, 124, 0.07); }
+.orbit-inner { top: 228rpx; width: 440rpx; height: 440rpx; border-color: rgba(125, 157, 124, 0.08); }
 .tray {
   position: absolute;
-  top: 410rpx;
+  top: 558rpx;
   left: 50%;
-  width: 550rpx;
-  height: 184rpx;
+  width: 540rpx;
+  height: 118rpx;
   transform: translateX(-50%);
-  border: 2rpx solid rgba(255, 255, 255, 0.86);
   border-radius: 50%;
-  background: linear-gradient(180deg, #eaf0df, #f9fbf2 49%, #d5dfcd);
-  box-shadow: inset 0 3rpx 0 #fff, inset 0 -7rpx 8rpx rgba(105, 133, 96, 0.12), 0 17rpx 26rpx rgba(65, 92, 58, 0.1);
+  background: radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, 0.78), rgba(219, 233, 213, 0.54) 54%, rgba(170, 197, 168, 0.2) 78%, transparent 90%);
+  pointer-events: none;
 }
 .tray-inlay {
   position: absolute;
-  top: 14rpx;
-  right: 21rpx;
-  bottom: 22rpx;
-  left: 21rpx;
-  border: 1rpx solid rgba(155, 177, 141, 0.27);
+  top: 10rpx;
+  right: 22rpx;
+  bottom: 11rpx;
+  left: 22rpx;
+  border: 1rpx solid rgba(155, 177, 141, 0.16);
   border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 38%, #dce6d0, #edf2e4 78%);
-  box-shadow: inset 0 5rpx 14rpx rgba(97, 126, 84, 0.09), 0 2rpx 0 rgba(255, 255, 255, 0.8);
+  background: transparent;
+  box-shadow: inset 0 6rpx 12rpx rgba(97, 126, 84, 0.04);
 }
 .cup-shadow {
   position: absolute;
-  top: 498rpx;
+  top: 610rpx;
   left: 50%;
   z-index: 2;
-  width: 380rpx;
-  height: 82rpx;
+  width: 360rpx;
+  height: 62rpx;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(37, 69, 46, 0.3), rgba(53, 81, 48, 0.1) 50%, transparent 72%);
+  background: radial-gradient(ellipse, rgba(37, 69, 46, 0.26), rgba(53, 81, 48, 0.09) 50%, transparent 72%);
   transition: transform 320ms ease, opacity 320ms ease;
   pointer-events: none;
 }
 .cup-shadow.lifted { transform: translateX(-50%) scale(0.8); opacity: 0.4; }
 .dice-layer { position: absolute; inset: 0; z-index: 4; opacity: 0; transition: opacity 160ms ease; pointer-events: none; }
 .dice-layer.visible { opacity: 1; }
-.die-slot { position: absolute; top: 415rpx; left: 50%; width: 88rpx; height: 88rpx; }
-.die {
-  position: relative;
+.die-slot { position: absolute; top: 552rpx; left: 50%; width: 118rpx; height: 118rpx; }
+.die-scene { position: absolute; inset: 0; perspective: 520rpx; }
+.die-shadow {
+  position: absolute;
+  top: 88rpx;
+  left: 10rpx;
+  width: 100rpx;
+  height: 24rpx;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(48, 76, 49, 0.26), rgba(48, 76, 49, 0.08) 52%, transparent 74%);
+}
+.die-cube {
+  position: absolute;
+  top: 15rpx;
+  left: 15rpx;
+  width: 88rpx;
+  height: 88rpx;
+  transform-style: preserve-3d;
+  transform: rotateX(-32deg) rotateY(-30deg);
+}
+.die-face {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  width: 88rpx;
-  height: 88rpx;
   padding: 11rpx;
-  border: 2rpx solid #fff;
-  border-radius: 18rpx;
-  background: linear-gradient(145deg, #fffefa, #faf8ee 58%, #e7e6d9);
-  box-shadow: inset 0 3rpx 3rpx #fff, inset 0 -4rpx 7rpx rgba(106, 115, 82, 0.13), 0 7rpx 0 #d3d7c7, 0 15rpx 16rpx rgba(46, 76, 45, 0.22);
-  transform: perspective(190px) rotateX(28deg);
+  border: 2rpx solid rgba(255, 255, 255, 0.96);
+  border-radius: 14rpx;
+  box-shadow: inset 0 -5rpx 8rpx rgba(108, 120, 97, 0.12);
 }
+.die-top { transform: rotateX(90deg) translateZ(44rpx); background: linear-gradient(145deg, #fffefa, #f5f4e9 68%, #e7e7d9); }
+.die-front { transform: translateZ(44rpx); background: linear-gradient(160deg, #f7f6ee, #e6e6d9 68%, #d4d7c8); }
+.die-right { transform: rotateY(90deg) translateZ(44rpx); background: linear-gradient(160deg, #eeeede, #d2d6c4 72%, #bfc6b3); }
 .pip-cell { display: flex; align-items: center; justify-content: center; }
-.pip { width: 13rpx; height: 13rpx; border-radius: 50%; background: #345a49; box-shadow: inset 0 2rpx 2rpx rgba(0, 0, 0, 0.22); }
-.pip.red { background: #bb6559; }
+.pip { width: 13rpx; height: 13rpx; border-radius: 50%; background: #355d4b; box-shadow: inset 0 2rpx 2rpx rgba(0, 0, 0, 0.22); }
+.pip.red { background: #bf594f; }
 .pip.large { width: 22rpx; height: 22rpx; }
+.die-front .pip, .die-right .pip { width: 10rpx; height: 10rpx; }
+.die-front .pip.large, .die-right .pip.large { width: 16rpx; height: 16rpx; }
 .cup-drag {
   position: absolute;
-  top: 236rpx;
+  top: 230rpx;
   left: 50%;
   z-index: 6;
-  width: 340rpx;
-  height: 320rpx;
-  margin-left: -170rpx;
-  border-radius: 70rpx;
+  width: 410rpx;
+  height: 440rpx;
+  margin-left: -205rpx;
+  border-radius: 90rpx;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 .cup-drag.settling { transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
 .cup-drag:focus-visible { outline: 3rpx solid var(--ui-primary); outline-offset: 8rpx; }
-.sound-rings { position: absolute; top: 392rpx; left: 50%; z-index: 5; pointer-events: none; }
+.sound-rings { position: absolute; top: 440rpx; left: 50%; z-index: 5; pointer-events: none; }
 .sound-ring {
   position: absolute;
-  width: 430rpx;
-  height: 350rpx;
+  width: 460rpx;
+  height: 460rpx;
   border: 2rpx solid rgba(97, 145, 104, 0.32);
   border-radius: 50%;
   opacity: 0;
   animation: rattle-ring 900ms ease-out infinite;
 }
-.ring-two { width: 530rpx; height: 430rpx; animation-delay: 180ms; }
+.ring-two { width: 560rpx; height: 560rpx; animation-delay: 180ms; }
 .gesture-guide {
   display: flex;
   flex: none;
@@ -809,7 +864,7 @@ onUnload(() => {
 .footer-tip { display: block; margin-top: 24rpx; color: var(--ui-muted); font-size: 21rpx; line-height: 1.5; text-align: center; }
 .settings-button::after, .room-pill::after, .shake-button::after, .count-option::after, .skin-option::after { border: 0; }
 .settings-preview { display: flex; align-items: center; gap: 24rpx; min-height: 200rpx; margin: 0 0 28rpx; padding: 18rpx 24rpx; border: 1rpx solid var(--ui-glass-edge); border-radius: 28rpx; background: linear-gradient(135deg, #edf3e7, #f7f9f0); }
-.preview-art { display: flex; flex: none; align-items: center; justify-content: center; width: 210rpx; height: 170rpx; }
+.preview-art { display: flex; flex: none; align-items: center; justify-content: center; width: 210rpx; height: 190rpx; }
 .preview-copy { min-width: 0; }
 .preview-eyebrow { display: block; color: var(--ui-secondary); font-size: 21rpx; letter-spacing: 2rpx; }
 .preview-name { display: block; margin: 10rpx 0; color: var(--ui-primary-dark); font-size: 38rpx; font-weight: 600; }
