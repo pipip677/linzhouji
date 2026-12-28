@@ -17,14 +17,14 @@
         <view>
           <text class="previous-name">{{ member.nickname }}</text>
           <text class="previous-balance" :class="{ debt: member.balance < 0 }">
-            {{ member.balance < 0 ? '还欠' : '结余' }}
+            {{ member.balance < 0 ? '还欠' : '还剩' }}
             {{ Math.abs(member.balance) }} {{ session.unitName }}
           </text>
         </view>
-        <text class="previous-link">查看账单 ›</text>
+        <text class="previous-link">看酒账 ›</text>
       </view>
     </view>
-    <text class="previous-note">旧账仅提醒，不计入本局；新账从零开始。</text>
+    <text class="previous-note">这桌从零开始，上桌的酒账单独看。</text>
     <slot />
   </UiCard>
 </template>

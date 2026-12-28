@@ -19,17 +19,17 @@ export function formatBottleUnits(total: number, bottleSize: number): BottleUnit
 }
 
 // 预格式化文案，如「1 瓶 3 个」；欠账由调用方加「欠」前缀。
-export function formatUnitsText(total: number, bottleSize: number): string {
+export function formatUnitsText(total: number, bottleSize: number, unitName = '个'): string {
   const bu = formatBottleUnits(total, bottleSize)
-  if (bu.bottles > 0 && bu.units > 0) return `${bu.bottles} 瓶 ${bu.units} 个`
+  if (bu.bottles > 0 && bu.units > 0) return `${bu.bottles} 瓶 ${bu.units} ${unitName}`
   if (bu.bottles > 0) return `${bu.bottles} 瓶`
-  return `${bu.units} 个`
+  return `${bu.units} ${unitName}`
 }
 
 // 余额的完整展示：负数显示「欠 X」。
-export function formatBalance(total: number, bottleSize: number): string {
-  if (total < 0) return `欠 ${formatUnitsText(-total, bottleSize)}`
-  return formatUnitsText(total, bottleSize)
+export function formatBalance(total: number, bottleSize: number, unitName = '个'): string {
+  if (total < 0) return `欠 ${formatUnitsText(-total, bottleSize, unitName)}`
+  return formatUnitsText(total, bottleSize, unitName)
 }
 
 export type PodiumRank = 1 | 2 | 3

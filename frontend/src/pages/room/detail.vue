@@ -13,7 +13,7 @@
             :block="false"
             @click="showLogs = true"
           >
-            操作日志 ↗
+            记账记录 ↗
           </UiButton>
         </view>
       </view>
@@ -51,7 +51,7 @@
             :disabled="!canExport"
             @click="exportBill"
           >
-            导出账单
+            {{ exporting ? '正在生成图片…' : '存成图片' }}
           </UiButton>
         </view>
       </UiCard>
@@ -70,20 +70,20 @@
         <text class="dice-entry-go">快速开局 ›</text>
       </view>
       <view v-if="previousError" class="previous-error">
-        <text>上次账单暂时无法读取</text>
+        <text>上次的酒账没加载出来</text>
         <UiButton size="small" variant="ghost" @click="loadPrevious">
-          重新加载
+          再试一次
         </UiButton>
       </view>
       <PreviousSessionCard v-if="previousSession" :session="previousSession" />
       <view v-if="snapshot.room.status === 'closed'" class="archive-note">
-        <text>本局已结束，账单已归档</text>
-        <text>每个人的累积酒账和操作日志都保留在下方。</text>
+        <text>这桌已经散场</text>
+        <text>酒账都留着，往下就能看。</text>
       </view>
       <view class="section-head">
         <view>
-          <text class="section-title">总账单</text>
-          <text class="section-caption">逐笔累加，划掉一瓶后接着记</text>
+          <text class="section-title">这桌酒账</text>
+          <text class="section-caption">每个人记了多少、还剩多少</text>
         </view>
         <UiButton
           v-if="snapshot.room.status === 'active'"
@@ -92,7 +92,7 @@
           :block="false"
           @click="showMembers = true"
         >
-          ＋ 添加成员
+          ＋ 加朋友
         </UiButton>
       </view>
       <RunningLedger
@@ -116,19 +116,19 @@
         >
           <text class="stat-label">{{ card.title }}</text>
           <text class="stat-value">{{ card.valueText }}</text>
-          <text class="stat-name">{{ card.nickname || '全桌累计' }}</text>
+          <text class="stat-name">{{ card.nickname || '全桌合计' }}</text>
         </UiCard>
       </view>
       <view class="session-controls">
         <UiButton v-if="canScore" variant="danger" @click="showEnd = true">
-          结束本次酒局
+          结束这桌
         </UiButton>
         <UiButton
           v-else-if="snapshot.room.status === 'closed' && canRestart"
           :loading="restarting"
           @click="restart"
         >
-          和上次成员再开一局
+          带上代记名单，再开一局
         </UiButton>
       </view>
       <EndRoomSheet
@@ -182,10 +182,10 @@
     </template>
     <UiEmpty
       v-else
-      :title="loading ? '正在打开酒局…' : '暂时无法打开酒局'"
+      :title="loading ? '正在打开酒局…' : '这桌酒局没打开'"
       :description="loading ? '' : loadError"
     >
-      <UiButton v-if="!loading && code" @click="refresh">重新加载</UiButton>
+      <UiButton v-if="!loading && code" @click="refresh">再试一次</UiButton>
     </UiEmpty>
   </UiPage>
 </template>
@@ -310,7 +310,7 @@ onUnload(stopPoll)
 
 // #ifdef MP-WEIXIN
 onShareAppMessage(() => ({
-  title: `${displayTitle.value} · 一起入席记分`,
+  title: `${displayTitle.value} · 来一起记酒账`,
   path: `/pages/room/join?room=${code.value}`,
 }))
 // #endif

@@ -7,7 +7,7 @@
 
     <!-- 排名 -->
     <view class="mj-card panel">
-      <text class="panel-label">排名 · 最终分（起始 {{ s.startScore }}）</text>
+      <text class="panel-label">这桌输赢 · 起始 {{ s.startScore }} 分</text>
       <view v-for="(row, i) in s.list" :key="row.id" class="rank-row" :class="{ me: row.id === me.playerId }">
         <view class="rank" :class="'rk' + (i + 1)">{{ i + 1 }}</view>
         <text class="rk-name">{{ row.nickname }}</text>
@@ -20,23 +20,23 @@
 
     <!-- 转账明细 -->
     <view class="mj-card panel">
-      <text class="panel-label">转账明细（单位：分）</text>
-      <view v-if="!s.pairs.length" class="empty-t">平局，无转账</view>
+      <text class="panel-label">谁给谁多少分</text>
+      <view v-if="!s.pairs.length" class="empty-t">打平了，大家都不用给分</view>
       <view v-for="(p, i) in s.pairs" :key="i" class="pair-row">
         <text class="pair-payer">{{ p.payer.nickname }}</text>
         <text class="pair-arrow">→</text>
         <text class="pair-payee">{{ p.payee.nickname }}</text>
         <text class="pair-amt">{{ p.points }} 分</text>
       </view>
-      <view class="zero-sum">
+      <view v-if="s.netSum === 0" class="zero-sum">
         <text class="zs-ok">✔</text>
-        <text class="zs-text">零和校验通过：总输 = 总赢（{{ s.netSum }})</text>
+        <text class="zs-text">总输分和总赢分对上了</text>
       </view>
     </view>
 
     <!-- 操作 -->
     <view class="actions">
-      <view class="mj-btn" @click="copyReport">复制结算单</view>
+      <view class="mj-btn" @click="copyReport">复制这桌输赢</view>
       <view v-if="isHost" class="mj-btn mj-btn-gold" @click="again">再来一局</view>
       <view class="back" @click="backHome()">返回首页</view>
     </view>
@@ -107,28 +107,27 @@ export default {
       const r = this.room as MjRoom
       const s = this.s
       const lines: string[] = []
-      lines.push('🎴 麻将记账 · 结算单')
+      lines.push('🎴 麻将记账 · 这桌输赢')
       lines.push(`房间 ${r.roomId} · 起始 ${s.startScore} 分`)
       lines.push(`时长 ${fmtDuration(s.duration ?? 0)} · 结算 ${this.parseTimeLabel()}`)
       lines.push('──────────────────')
-      lines.push('排名  玩家  最终分  净赢')
+      lines.push('排名  牌友  最后分数  输赢')
       s.list.forEach((row: { nickname: string; score: number; net: number }, i: number) => {
         lines.push(`${i + 1}. ${row.nickname}  ${row.score}  ${fmtNet(row.net)}`)
       })
       lines.push('──────────────────')
-      lines.push('转账明细')
-      if (!s.pairs.length) lines.push('（平局，无转账）')
+      lines.push('谁给谁多少分')
+      if (!s.pairs.length) lines.push('打平了，大家都不用给分')
       s.pairs.forEach((p: { payer: { nickname: string }; payee: { nickname: string }; points: number }) => {
         lines.push(`${p.payer.nickname} → ${p.payee.nickname} ${p.points} 分`)
       })
-      lines.push(`零和校验：总输=总赢 ${s.netSum === 0 ? '✓' : '! ' + s.netSum}`)
-      lines.push('友谊第一，比赛第二 😄')
+      lines.push(s.netSum === 0 ? '总输分和总赢分对上了' : `这桌分数没对上，差了 ${Math.abs(s.netSum)} 分`)
       return lines.join('\n')
     },
     copyReport() {
       uni.setClipboardData({
         data: this.buildReport(),
-        success: () => uni.showToast({ title: '结算单已复制', icon: 'success' }),
+        success: () => uni.showToast({ title: '输赢记录已复制', icon: 'success' }),
       })
     },
     async again() {

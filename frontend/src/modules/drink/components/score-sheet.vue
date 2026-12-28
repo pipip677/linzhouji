@@ -1,7 +1,6 @@
 <template>
   <UiSheet
     :title="`给 ${member.nickname} 记分`"
-    description="每一笔都会保存为流水，方便之后核对。"
     :busy="saving"
     @close="close"
   >
@@ -12,7 +11,7 @@
           :disabled="saving"
           @click="direction = 1"
         >
-          记账 · 累加
+          加一笔
         </UiButton>
       </view>
       <view class="option-cell">
@@ -21,14 +20,14 @@
           :disabled="saving"
           @click="direction = -1"
         >
-          冲减 · 减分
+          减一笔
         </UiButton>
       </view>
     </view>
     <view class="field">
       <UiInput
         v-model="amount"
-        :label="`本次记多少${unitName}（1–100）`"
+        :label="`这笔加减多少${unitName}（1–100）`"
         type="number"
         :maxlength="3"
         :disabled="saving"
@@ -60,7 +59,7 @@
       <UiButton :disabled="!valid" :loading="saving" @click="save">
         {{
           saving
-            ? '正在记分…'
+            ? '正在记这笔…'
             : `确认${direction === 1 ? '加' : '减'} ${amount || '0'} ${unitName}`
         }}
       </UiButton>
@@ -107,7 +106,7 @@ async function save() {
       delta: direction.value * Number(amount.value),
       remark: remark.value.trim(),
     })
-    uni.showToast({ icon: 'success', title: '已记分' })
+    uni.showToast({ icon: 'success', title: '这笔记好了' })
     emit('saved')
   } catch (e) {
     error.value = (e as Error).message

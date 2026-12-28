@@ -6,7 +6,7 @@
         <view class="heading-copy">
           <text class="eyebrow">麟州集 · 桌边小游戏</text>
           <text class="page-title">这一盅，凭手气。</text>
-          <text class="page-subtitle">和朋友坐近一点，让气氛热起来。</text>
+          <text class="page-subtitle">各摇各的，盖好再叫点。</text>
         </view>
         <button class="settings-button" :disabled="shaking" aria-label="骰子设置" @click="openSettings">
           <view class="settings-icon" aria-hidden="true">
@@ -146,17 +146,17 @@
 
     <UiSheet
       v-if="showSettings"
-      title="按你的习惯来"
-      description="选几颗骰子，挑一只顺手的骰盅。"
+      title="骰子设置"
+      description="选几颗骰子，挑一只顺手的盅。"
       scrollable
       @close="showSettings = false"
     >
       <view class="settings-preview">
         <view class="preview-art"><DiceCup :skin="draftSkin" size="preview" /></view>
         <view class="preview-copy">
-          <text class="preview-eyebrow">你的桌边搭档</text>
+          <text class="preview-eyebrow">骰盅预览</text>
           <text class="preview-name">{{ draftSkinName }}</text>
-          <text class="preview-caption">{{ draftCount }} 颗骰子 · 好手气就位</text>
+          <text class="preview-caption">{{ draftCount }} 颗骰子</text>
         </view>
       </view>
       <view class="settings-section-head">
@@ -176,7 +176,6 @@
       </view>
       <view class="settings-section-head">
         <text class="settings-label">骰盅外观</text>
-        <text class="settings-section-note">挑一款合眼缘的</text>
       </view>
       <view class="skin-grid">
         <button
@@ -193,7 +192,7 @@
           <view v-if="draftSkin === item.id" class="selection-check" aria-hidden="true">✓</view>
         </button>
       </view>
-      <text class="settings-note">选择会保存在本机。更换数量后，需要重新摇骰。</text>
+      <text class="settings-note">这套设置下次还在。骰子颗数改了，要再摇一盅。</text>
       <view class="settings-done"><UiButton @click="applySettings">就用这套</UiButton></view>
     </UiSheet>
   </view>

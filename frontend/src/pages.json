@@ -10,14 +10,14 @@
     {
       "path": "pages/room/join",
       "style": {
-        "navigationBarTitleText": "加入房间",
+        "navigationBarTitleText": "喝酒记分",
         "backgroundColor": "#ffffff"
       }
     },
     {
       "path": "pages/room/detail",
       "style": {
-        "navigationBarTitleText": "房间详情",
+        "navigationBarTitleText": "这桌酒局",
         "backgroundColor": "#ffffff"
       }
     },

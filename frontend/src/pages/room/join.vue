@@ -2,17 +2,17 @@
   <UiPage>
     <view class="page-intro">
       <UiBadge>喝酒记分</UiBadge>
-      <text class="page-title">今天，聚一桌。</text>
-      <text class="page-subtitle">不管来了几个人，都能轻松记清酒账。</text>
+      <text class="page-title">今天聚一桌</text>
+      <text class="page-subtitle">开一桌自己记，或加入朋友的酒局。</text>
     </view>
     <UiCard tone="primary" class="create-card">
       <view class="create-top">
         <text class="create-label">我来做东</text>
         <text class="create-symbol">＋</text>
       </view>
-      <text class="create-title">开一场新酒局</text>
+      <text class="create-title">开一桌</text>
       <text class="create-description">
-        自己记一桌，或把朋友们都叫上。 填写名字就能添加成员，不用等人进来。
+        可以请朋友进房，也可以填个名字帮他们记。
       </text>
       <UiButton
         variant="light"
@@ -20,13 +20,13 @@
         :disabled="joining || restarting"
         @click="onCreateRoom"
       >
-        {{ creating ? '正在开局…' : '创建酒局' }}
+        {{ creating ? '正在开局…' : '开酒局' }}
       </UiButton>
     </UiCard>
     <PreviousSessionCard
       v-if="previousSession"
       :session="previousSession"
-      title="还记得上次和谁一起玩？"
+      title="上次同桌"
     >
       <view v-if="previousSession.canRestart" class="previous-action">
         <UiButton
@@ -35,15 +35,15 @@
           :disabled="creating || joining"
           @click="restartPrevious"
         >
-          沿用上次手动成员，再开一局
+          带上代记名单，再开一局
         </UiButton>
-        <text class="previous-tip">上次扫码加入的好友，需要重新邀请入局。</text>
+        <text class="previous-tip">上次自己进房的朋友，需要再邀请一次。</text>
       </view>
     </PreviousSessionCard>
     <view v-if="previousError" class="previous-error">
-      <text>上次酒账暂时没加载成功</text>
+      <text>上次的酒账没加载出来</text>
       <UiButton size="small" variant="ghost" @click="loadPrevious">
-        重新加载
+        再试一次
       </UiButton>
     </view>
     <view class="divider">
@@ -73,7 +73,7 @@
       </view>
       <!-- #ifdef MP-WEIXIN -->
       <view class="scan-action">
-        <UiButton variant="secondary" @click="scanCode">扫一扫房间码</UiButton>
+        <UiButton variant="secondary" @click="scanCode">扫码进酒局</UiButton>
       </view>
       <!-- #endif -->
     </UiCard>

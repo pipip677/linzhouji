@@ -56,12 +56,13 @@ export function buildLedgerTokens(
         : String(entry.balance),
     )
   }
-  return tokens.length ? tokens : ['暂无记账']
+  return tokens.length ? tokens : ['还没记账']
 }
 
 export function formatExportBalance(
   member: MemberScore,
   bottleSize: number,
+  unitName: string,
 ): string {
-  return formatBalance(member.balance, bottleSize)
+  return formatBalance(member.balance, bottleSize, unitName)
 }

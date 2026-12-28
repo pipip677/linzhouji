@@ -2,6 +2,7 @@
 
 项目变更记录已按日期拆分到 [`changelog/`](changelog/) 目录。
 
+- [2026-12-28 聚会页面文案调整](changelog/2026-12-28-plain-language.md)
 - [2026-12-28 吹牛骰子改为正面微俯视](changelog/2026-12-28-dice-front-perspective.md)
 - [2026-12-28 首页更多聚会方式改为固定两列](changelog/2026-12-28-home-tool-cards-side-by-side.md)
 - [2026-12-28 喝酒账单导出与划瓶酒王榜](changelog/2026-12-28-drink-bill-export-podium.md)

@@ -2,17 +2,17 @@
   <UiSheet
     :title="
       mode === 'guest'
-        ? '手动添加成员'
+        ? '给朋友代记'
         : mode === 'invite'
           ? '邀请好友'
-          : '添加成员'
+          : '加朋友'
     "
     :description="
       mode === 'guest'
         ? '填个名字就能记分，不需要对方登录。'
         : mode === 'invite'
-          ? '把这场酒局分享给朋友，一起来记分。'
-          : '朋友不方便加入？也可以由你代记。'
+          ? '让朋友扫码，或把链接发给他们。'
+          : '朋友可以自己进房，也可以由你帮忙记。'
     "
     :busy="saving"
     :scrollable="mode === 'invite'"
@@ -28,8 +28,8 @@
         <view class="choice-content">
           <view class="choice-icon">＋</view>
           <view class="choice-copy">
-            <text class="choice-title">不邀请，手动添加</text>
-            <text class="choice-description">填写名字，直接代记酒账</text>
+            <text class="choice-title">给朋友代记</text>
+            <text class="choice-description">填个名字就能帮他记</text>
           </view>
           <text class="chevron">›</text>
         </view>
@@ -38,8 +38,8 @@
         <view class="choice-content">
           <view class="choice-icon invite-icon">↗</view>
           <view class="choice-copy">
-            <text class="choice-title">邀请好友加入</text>
-            <text class="choice-description">分享链接、微信或二维码</text>
+            <text class="choice-title">邀请好友</text>
+            <text class="choice-description">扫码或发链接让朋友进房</text>
           </view>
           <text class="chevron">›</text>
         </view>
@@ -48,7 +48,7 @@
     <view v-else-if="mode === 'guest'">
       <UiInput
         v-model="nickname"
-        label="成员名字"
+        label="朋友的名字"
         :maxlength="24"
         placeholder="例如：老张"
         :disabled="saving"
@@ -57,12 +57,12 @@
       <text v-if="error" class="error">{{ error }}</text>
       <view class="action">
         <UiButton :disabled="!nickname.trim()" :loading="saving" @click="save">
-          {{ saving ? '正在添加…' : '添加成员' }}
+          {{ saving ? '正在添加…' : '加到这桌' }}
         </UiButton>
       </view>
       <view class="back">
         <UiButton variant="ghost" :disabled="saving" @click="mode = 'choose'">
-          返回选择
+          返回
         </UiButton>
       </view>
     </view>
@@ -70,14 +70,14 @@
       <RoomInviteCard :room-code="roomCode" :title="title" />
       <!-- #ifdef MP-WEIXIN -->
       <view class="action">
-        <UiButton open-type="share">分享给微信好友</UiButton>
+        <UiButton open-type="share">发给微信好友</UiButton>
       </view>
       <!-- #endif -->
       <view class="action">
         <UiButton variant="secondary" @click="copyLink">复制邀请链接</UiButton>
       </view>
       <view class="back">
-        <UiButton variant="ghost" @click="mode = 'choose'">返回选择</UiButton>
+        <UiButton variant="ghost" @click="mode = 'choose'">返回</UiButton>
       </view>
     </view>
   </UiSheet>
@@ -113,7 +113,7 @@ async function save() {
   error.value = ''
   try {
     await addGuest(props.roomCode, nickname.value.trim())
-    uni.showToast({ icon: 'success', title: '成员已添加' })
+    uni.showToast({ icon: 'success', title: '已加到这桌' })
     emit('added')
   } catch (e) {
     error.value = (e as Error).message

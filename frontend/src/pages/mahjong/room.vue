@@ -7,7 +7,7 @@
         <text class="rid">房间 {{ room.roomId }}</text>
         <text class="copy" @click="copyId">复制</text>
       </view>
-      <view class="invite" @click="shareRoom">🔗 邀请进房</view>
+      <view class="invite" @click="shareRoom">🔗 邀请好友</view>
     </view>
     <view class="meta">
       <text>{{ playerCount }}/{{ room.capacity }} 人</text>
@@ -20,7 +20,7 @@
 
     <!-- 等待开局 -->
     <view v-if="room.status === 'waiting'" class="mj-card waiting">
-      <text class="w-title">🀄 等待玩家加入…</text>
+      <text class="w-title">🀄 等朋友来…</text>
       <view
         v-if="isHost"
         class="mj-btn"
@@ -71,8 +71,8 @@
     <!-- 结算待确认：房主发起后，任意一名其他玩家确认才生效 -->
     <view v-if="pendingSettle" class="mj-card pending-bar">
       <view class="pb-left">
-        <text class="pb-title">⏳ 结算待确认</text>
-        <text class="pb-sub">{{ isHost ? '已发起结算，任意一名玩家确认后生效' : '房主发起结算，核对下方明细后直接确认或稍后' }}</text>
+        <text class="pb-title">⏳ 等人确认结算</text>
+        <text class="pb-sub">{{ isHost ? '等一位牌友确认就能结算' : '房主想结算，核对一下，没问题就点确认' }}</text>
         <text class="pb-detail">{{ pendingDetail }}</text>
       </view>
     </view>
@@ -80,7 +80,7 @@
     <!-- 待我确认的收款：A 给分后 B 在这里确认/拒收，确认前不改分 -->
     <view v-if="pendingIncoming.length" class="mj-card pending-transfer">
       <view class="pt-head">
-        <text class="pt-title">🔔 待你确认的收款（{{ pendingIncoming.length }}）</text>
+        <text class="pt-title">🔔 有人给你分（{{ pendingIncoming.length }} 笔）</text>
       </view>
       <view v-for="r in pendingIncoming" :key="r.id" class="pt-item">
         <view class="pt-info">
@@ -88,7 +88,7 @@
           <text class="pt-amount">给你 {{ r.amount }} 分<text v-if="r.type === 'dragon'" class="pt-dragon"> 🐉</text></text>
         </view>
         <view class="pt-actions">
-          <view class="mj-btn pt-confirm" @click="confirmOne(r)">确认收款</view>
+          <view class="mj-btn pt-confirm" @click="confirmOne(r)">收下</view>
           <view class="pt-reject" @click="rejectOne(r)">拒收</view>
         </view>
       </view>
@@ -97,7 +97,7 @@
     <!-- 流水 -->
     <view class="records">
       <view class="rec-head">
-        <text class="rec-title">📒 流水</text>
+        <text class="rec-title">📒 记分记录</text>
         <text class="rec-count">{{ room.records.length }} 笔</text>
       </view>
       <view
@@ -114,7 +114,7 @@
         <view class="rec-bottom">
           <text v-if="r.type !== 'normal'" class="fx-badge" :class="'fx-badge-' + r.type">{{ fxLabel(r.type) }}</text>
           <text v-else class="rec-kind">普通</text>
-          <text v-if="r.reverseOf" class="reverse-badge">↩ 冲正</text>
+          <text v-if="r.reverseOf" class="reverse-badge">↩ 退回</text>
           <text v-if="r.status === 'pending'" class="status-badge pending">待确认</text>
           <text v-else-if="r.status === 'rejected'" class="status-badge rejected">已拒收</text>
           <text class="rec-time">{{ fmtTime(r.ts) }}</text>
@@ -260,7 +260,7 @@ export default {
     pendingDetail(): string {
       const preview = this.pendingSettle && this.pendingSettle.preview
       const pairs = (preview && preview.pairs) || []
-      if (!pairs.length) return '双方无分差，无需转账'
+      if (!pairs.length) return '打平了，大家都不用给分'
       return pairs
         .map((p) => `${p.payer.nickname} → ${p.payee.nickname} ${p.points} 分`)
         .join('；')
@@ -406,7 +406,7 @@ export default {
         return
       }
       uni.showModal({
-        title: '到账',
+        title: '收到分了',
         content: `${item.fromName} 给你 +${item.amount} 分`,
         showCancel: false,
         confirmText: '确定',
@@ -452,7 +452,7 @@ export default {
         room.records.forEach(r => (this.seen[r.id] = true))
         this.sheet.show = false
         // 新模型：只生成待确认转账，分数等对方确认后才变动。
-        const t = type === 'dragon' ? '🐉 已发起，等对方确认' : '已发起，等对方确认收款'
+        const t = type === 'dragon' ? '🐉 已给分，等对方收下' : '已给分，等对方收下'
         uni.showToast({ title: t, icon: 'none' })
       } catch (e) {
         uni.showToast({ title: (e as Error).message || '给分失败', icon: 'none' })
@@ -462,14 +462,14 @@ export default {
       try {
         const { room } = await confirmTransfer({ roomId: this.roomId, transferId: r.id })
         store.room = room
-        uni.showToast({ title: `已确认收款 ${r.amount} 分`, icon: 'success' })
+        uni.showToast({ title: `已收下 ${r.amount} 分`, icon: 'success' })
       } catch (e) {
         uni.showToast({ title: (e as Error).message || '确认失败', icon: 'none' })
       }
     },
     rejectOne(r: MjRecord) {
       uni.showModal({
-        title: '拒收转账',
+        title: '这笔分不收？',
         content: `拒收 ${r.fromName} 的 ${r.amount} 分？双方分数不变。`,
         confirmText: '拒收',
         confirmColor: '#d94b4b',
@@ -486,30 +486,32 @@ export default {
       })
     },
     tapRecord(r: MjRecord) {
+      const returnLabel = `退回这笔分（${r.amount} 分）`
+      const copyLabel = '复制这笔记录'
       const ops: string[] = []
       // 只有已确认落账的收款才能冲正；pending/rejected 不提供该操作。
       if (
         this.room && this.room.status === 'playing' && !this.pendingSettle &&
         r.status === 'confirmed' && r.to === this.me.playerId && !r.reverseOf
       ) {
-        ops.push(`↩ 反向转一笔（${r.amount} 分）`)
+        ops.push(returnLabel)
       }
-      ops.push('复制该笔')
+      ops.push(copyLabel)
       ops.push('取消')
       uni.showActionSheet({
         itemList: ops,
         success: (res) => {
           const pick = ops[res.tapIndex]
-          if (pick && pick.indexOf('反向转一笔') === 0) this.reverseConfirm(r)
-          else if (pick === '复制该笔') this.copyRecord(r)
+          if (pick === returnLabel) this.reverseConfirm(r)
+          else if (pick === copyLabel) this.copyRecord(r)
         },
       })
     },
     reverseConfirm(r: MjRecord) {
       uni.showModal({
-        title: '反向冲正',
-        content: `把这笔 ${r.fromName} → ${r.toName} +${r.amount} 分 冲正（你转回 ${r.fromName} ${r.amount} 分）？\n冲正后原记录保留，账目平账。`,
-        confirmText: '冲正',
+        title: '退回这笔分？',
+        content: `把 ${r.amount} 分退给 ${r.fromName}。原来的给分和这次退回都会记下来。`,
+        confirmText: '退回',
         success: async (res) => {
           if (!res.confirm) return
           try {
@@ -520,9 +522,9 @@ export default {
             })
             store.room = room
             room.records.forEach((x: MjRecord) => (this.seen[x.id] = true))
-            uni.showToast({ title: '已冲正', icon: 'none' })
+            uni.showToast({ title: '这笔分已退回', icon: 'none' })
           } catch (e) {
-            uni.showToast({ title: (e as Error).message || '冲正失败', icon: 'none' })
+            uni.showToast({ title: (e as Error).message || '没退成，再试一次', icon: 'none' })
           }
         },
       })
@@ -541,7 +543,7 @@ export default {
       try {
         const room = await startRoom({ roomId: this.roomId, hostId: this.me.playerId })
         store.room = room
-        uni.showToast({ title: '开局！每人 100 分', icon: 'success' })
+        uni.showToast({ title: `开局！每人 ${this.startScore} 分`, icon: 'success' })
       } catch (e) {
         uni.showToast({ title: (e as Error).message || '开局失败', icon: 'none' })
       }
@@ -673,7 +675,7 @@ export default {
       }
       uni.showModal({
         title: '发起结算',
-        content: '结算需要任意一名玩家确认后才生效，确认期间暂停记分。现在发起？',
+        content: '等一位牌友确认就能结算，这期间先暂停记分。现在结算？',
         confirmText: '发起',
         success: async res => {
           if (!res.confirm) return
@@ -733,9 +735,9 @@ export default {
       uni.showModal({
         title: isHost ? '结束房间' : '退出房间',
         content: isHost
-          ? '结束后本房间对所有人关闭。若游戏进行中，需先结算。'
-          : '退出后无法再看到本房流水，确定退出吗？',
-        confirmText: '退出',
+          ? '结束后大家都不能再进这桌。牌局还在打的话，先结算。'
+          : '退出就看不到这桌的记分记录了。确定退出？',
+        confirmText: isHost ? '结束' : '退出',
         confirmColor: '#d94b4b',
         success: async res => {
           if (!res.confirm) return

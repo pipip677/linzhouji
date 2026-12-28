@@ -1,18 +1,18 @@
 <template>
   <UiSheet
-    title="结束本次酒局"
-    description="结束后保留所有成员、总账单和操作日志，可以随时回看；本局不再接受记分。"
+    title="结束这桌？"
+    description="散场后不能再记分，酒账和每笔记录都能回来翻。"
     :busy="saving"
     @close="emit('close')"
   >
     <view class="end-note">
       <text>{{ title || '这场酒局' }}</text>
-      <text>下次再开一局时，新账从零记，上次欠酒会单独提醒。</text>
+      <text>下次从零开始，上桌欠了多少也能单独看。</text>
     </view>
     <text v-if="error" class="error">{{ error }}</text>
     <view class="end-action">
       <UiButton variant="danger" :loading="saving" @click="save">
-        确认结束本次酒局
+        确认结束
       </UiButton>
     </view>
   </UiSheet>

@@ -1,7 +1,7 @@
 <template>
   <UiSheet
-    :title="isLoggedIn ? '编辑个人资料' : '登录麟州集'"
-    description="填写头像和昵称，让同桌好友认出你。"
+    :title="isLoggedIn ? '改头像和昵称' : '登录麟州集'"
+    description="选一张头像，起个同桌朋友认得的名字。"
     :busy="saving"
     @close="emit('close')"
   >
@@ -17,7 +17,7 @@
           <UiAvatar :src="avatarPath || state.user?.avatarUrl" :name="nickname || '我'" size="large" />
         </button>
         <!-- #endif -->
-        <text class="avatar-hint">点击选择头像</text>
+        <text class="avatar-hint">点这里选头像</text>
       </view>
       <text class="field-label">昵称</text>
       <!-- #ifdef MP-WEIXIN -->
