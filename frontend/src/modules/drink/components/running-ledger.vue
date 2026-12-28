@@ -29,7 +29,7 @@
                 ledger.member.role === 'owner'
                   ? '房主'
                   : ledger.member.isGuest
-                    ? '手动成员'
+                    ? '代记'
                     : '成员'
               }}
             </text>
@@ -65,12 +65,12 @@
             </view>
           </view>
           <view class="column-foot">
-            <text class="balance-label">当前结余</text>
+            <text class="balance-label">{{ ledger.member.balance < 0 ? '还欠' : '还剩' }}</text>
             <text
               class="balance-number"
               :class="{ debt: ledger.member.balance < 0 }"
             >
-              {{ ledger.member.balance }}
+              {{ Math.abs(ledger.member.balance) }}
               <text>{{ unitName }}</text>
             </text>
             <view v-if="canScore" class="column-actions">
@@ -90,7 +90,7 @@
       </view>
     </scroll-view>
     <view class="ledger-note">
-      <text>{{ bottleSize }} {{ unitName }} = 1 瓶 · 横线表示划瓶扣减</text>
+      <text>{{ bottleSize }} {{ unitName }} = 1 瓶 · 有横线的那笔是划瓶</text>
       <text v-if="members.length > 2">左右滑动看全桌</text>
     </view>
   </view>

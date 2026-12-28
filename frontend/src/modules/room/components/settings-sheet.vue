@@ -1,5 +1,5 @@
 <template>
-  <UiSheet title="房间设置" description="按这一桌的习惯，设置记酒规则。" :busy="saving" scrollable @close="emit('close')">
+  <UiSheet title="房间设置" :busy="saving" scrollable @close="emit('close')">
     <view class="conversion-card">
       <text class="field-label">多少{{ unitName.trim() || '个' }}算一瓶</text>
       <view class="conversion-row">
@@ -13,7 +13,7 @@
           {{ size }} {{ unitName.trim() || '个' }}
         </button>
       </view>
-      <text class="conversion-note">下次划掉一瓶，按这里的数量扣减。</text>
+      <text class="conversion-note">以后每划掉一瓶，就按这个数减。</text>
     </view>
     <view class="setting-field">
       <text class="field-label">记酒单位</text>
@@ -29,12 +29,12 @@
     <view class="debt-field">
       <view class="debt-copy">
         <text class="field-label">允许欠酒</text>
-        <text class="field-hint">开启后，余额不足也可以划瓶。</text>
+        <text class="field-hint">打开后，还不够一瓶也能划。</text>
       </view>
       <switch :checked="allowDebt" :disabled="saving" color="#24634c" @change="changeDebt" />
     </view>
     <view class="history-note">
-      <text>已经记下的酒账会保留，设置只影响后续记酒规则与瓶数换算。</text>
+      <text>前面记过的每笔都留着，之后按新设置记。</text>
     </view>
     <text v-if="error" class="form-error">{{ error }}</text>
     <UiButton :loading="saving" @click="save">保存设置</UiButton>

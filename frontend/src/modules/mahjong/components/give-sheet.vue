@@ -126,7 +126,7 @@ export default {
     },
     submit() {
       const n = Math.round(Number(this.amount))
-      if (!this.toId) return uni.showToast({ title: '请选择收款人', icon: 'none' })
+      if (!this.toId) return uni.showToast({ title: '先选一个要给分的牌友', icon: 'none' })
       if (!Number.isInteger(n) || n <= 0) return uni.showToast({ title: '请输入正整数分数', icon: 'none' })
       if (n > 10000) return uni.showToast({ title: '单次最多 10000 分', icon: 'none' })
       this.$emit('give', { toId: this.toId, amount: n, type: this.fx })

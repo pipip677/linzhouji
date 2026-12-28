@@ -229,7 +229,7 @@ function drawPodium(
   ctx.setTextAlign('right')
   ctx.setFillStyle('#6f8178')
   ctx.setFontSize(20)
-  ctx.fillText('手动划掉一瓶，才计 1 瓶', POSTER_WIDTH - PAGE_PADDING, top + 27)
+  ctx.fillText('按划掉的瓶数排', POSTER_WIDTH - PAGE_PADDING, top + 27)
 
   const baseY = top + 330
   const definitions = [
@@ -337,11 +337,11 @@ function drawMemberCard(
   ctx.setTextAlign('right')
   ctx.setFillStyle('#6f8178')
   ctx.setFontSize(18)
-  ctx.fillText('当前结余', POSTER_WIDTH - PAGE_PADDING - 28, top + 36)
+  ctx.fillText(member.balance < 0 ? '还欠' : '还剩', POSTER_WIDTH - PAGE_PADDING - 28, top + 36)
   ctx.setFillStyle(member.balance < 0 ? '#c45555' : '#1c5945')
   ctx.setFontSize(27)
   ctx.fillText(
-    formatExportBalance(member, data.bottleSize),
+    formatExportBalance(member, data.bottleSize, data.unitName),
     POSTER_WIDTH - PAGE_PADDING - 28,
     top + 69,
   )
@@ -402,7 +402,7 @@ function drawPoster(
   ctx.setFillStyle('#a9c9b7')
   ctx.setFontSize(20)
   ctx.fillText(
-    `${data.bottleSize} ${data.unitName} = 1 瓶 · 仅统计未撤销记录`,
+    `${data.bottleSize} ${data.unitName} = 1 瓶 · 撤销的记录不算`,
     PAGE_PADDING,
     205,
   )
@@ -414,11 +414,11 @@ function drawPoster(
   ctx.setTextAlign('left')
   ctx.setFillStyle('#1c5945')
   ctx.setFontSize(29)
-  ctx.fillText('成员账单', PAGE_PADDING, layout.memberSectionTop + 31)
+  ctx.fillText('这桌酒账', PAGE_PADDING, layout.memberSectionTop + 31)
   ctx.setTextAlign('right')
   ctx.setFillStyle('#6f8178')
   ctx.setFontSize(20)
-  ctx.fillText('按流水先后累计', POSTER_WIDTH - PAGE_PADDING, layout.memberSectionTop + 30)
+  ctx.fillText('按记账顺序', POSTER_WIDTH - PAGE_PADDING, layout.memberSectionTop + 30)
 
   layout.members.forEach((item) => drawMemberCard(ctx, data, item))
 
@@ -432,7 +432,7 @@ function drawPoster(
   ctx.setFillStyle('#7c8c83')
   ctx.setFontSize(19)
   ctx.fillText(
-    `麟州集 · 导出时间 ${data.generatedAt}`,
+    '麟州集',
     POSTER_WIDTH / 2,
     layout.footerTop + 16,
   )
@@ -468,7 +468,7 @@ async function deliverImage(filePath: string, filename: string) {
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
-  uni.showToast({ icon: 'success', title: '账单已下载' })
+  uni.showToast({ icon: 'success', title: '酒账图已下载' })
   return
   // #endif
   // #ifndef H5
@@ -480,11 +480,11 @@ async function deliverImage(filePath: string, filename: string) {
         fail: (error) => reject(new Error(error.errMsg || '保存账单失败')),
       })
     })
-    uni.showToast({ icon: 'success', title: '账单已保存到相册' })
+    uni.showToast({ icon: 'success', title: '已存到相册' })
   } catch {
     uni.showModal({
-      title: '请允许保存到相册',
-      content: '开启相册权限后，再次点击导出账单即可保存。',
+      title: '没能存到相册',
+      content: '去设置检查相册权限，再点「存成图片」试试。',
       confirmText: '去设置',
       success: (result) => {
         if (result.confirm) uni.openSetting({})
@@ -517,10 +517,10 @@ async function exportImage(data: BillExportData) {
       filePath,
       `linzhouji-bill-${data.roomCode}-${date}.png`,
     )
-  } catch (error) {
+  } catch {
     uni.showToast({
       icon: 'none',
-      title: (error as Error).message || '导出账单失败',
+      title: '图片没生成，再试一次',
     })
   } finally {
     active.value = false

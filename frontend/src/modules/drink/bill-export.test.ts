@@ -3,6 +3,7 @@ import type { DrinkRecord, MemberScore } from '@/types/api'
 import {
   buildBillExportData,
   buildLedgerTokens,
+  formatExportBalance,
   formatExportTime,
 } from './bill-export'
 
@@ -97,6 +98,12 @@ describe('账单导出数据', () => {
       '初始 10',
     ])
     expect(data.podium.every((slot) => !slot.member)).toBe(true)
+  })
+
+  it('图片里的剩余和欠酒都使用这桌设置的单位', () => {
+    const player = member(1, '张三', 0)
+    expect(formatExportBalance({ ...player, balance: 23 }, 20, '口')).toBe('1 瓶 3 口')
+    expect(formatExportBalance({ ...player, balance: -3 }, 20, '盅')).toBe('欠 3 盅')
   })
 
   it('时间格式补齐前导零', () => {

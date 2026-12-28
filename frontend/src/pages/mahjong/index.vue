@@ -7,7 +7,7 @@
     <!-- 上次房间 -->
     <view v-if="activeRoomId" class="mj-card resume-card">
       <text class="resume-code">房间 {{ activeRoomId }}</text>
-      <view class="resume-btn" @click="goResume">进入</view>
+      <view class="resume-btn" @click="goResume">回这桌</view>
     </view>
 
     <!-- 昵称/头像 -->
@@ -38,7 +38,7 @@
 
     <!-- 创建房间 -->
     <view class="mj-card panel">
-      <text class="panel-label">创建房间</text>
+      <text class="panel-label">开一桌麻将</text>
       <view class="row-between">
         <text class="row-text">人数</text>
         <view class="stepper">
@@ -54,13 +54,13 @@
         </view>
       </view>
       <view class="mj-btn mj-btn-gold" @click="create" :class="{ dim: creating }">
-        {{ creating ? '创建中…' : '创建房间' }}
+        {{ creating ? '正在开桌…' : '开桌' }}
       </view>
     </view>
 
     <!-- 加入房间 -->
     <view class="mj-card panel">
-      <text class="panel-label">加入房间</text>
+      <text class="panel-label">加入朋友的牌局</text>
       <view class="join-row">
         <input
           class="join-input"
@@ -172,7 +172,7 @@ export default {
         store.room = room
         uni.reLaunch({ url: '/pages/mahjong/room' })
       } catch (e) {
-        uni.showToast({ title: (e as Error).message || '创建失败', icon: 'none' })
+        uni.showToast({ title: (e as Error).message || '没开成，再试一次', icon: 'none' })
       } finally {
         this.creating = false
       }

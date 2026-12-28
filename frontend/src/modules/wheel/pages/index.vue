@@ -2,8 +2,8 @@
   <UiPage>
     <UiCard v-if="loading" class="panel load-panel">正在准备转盘…</UiCard>
     <UiCard v-else-if="loadError" class="panel">
-      <UiEmpty title="暂时载入失败" :description="loadError">
-        <UiButton :block="false" @click="load">重新加载</UiButton>
+      <UiEmpty title="转盘没加载出来" :description="loadError">
+        <UiButton :block="false" @click="load">再试一次</UiButton>
       </UiEmpty>
     </UiCard>
     <template v-else>
@@ -51,7 +51,7 @@
             <text class="count">{{ items.length }}/{{ maxItems }}</text>
           </view>
           <UiButton size="small" variant="ghost" :block="false" :disabled="busy" @click="confirmReset">
-            恢复默认
+            恢复原菜单
           </UiButton>
         </view>
         <view class="add-row">
@@ -169,8 +169,8 @@ function remove(id: number) {
 function confirmReset() {
   if (busy.value) return
   uni.showModal({
-    title: '恢复默认选项？',
-    content: '当前选项将被替换为最初的八个选项。',
+    title: '换回原来的菜单？',
+    content: '转盘会换回最初的八个选项，你加过的菜名和店名会被清掉。',
     confirmText: '恢复',
     success: ({ confirm }) => {
       if (confirm) void save(resetWheelItems)

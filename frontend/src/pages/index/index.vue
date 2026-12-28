@@ -9,9 +9,9 @@
       <text class="headline">好朋友，常聚一桌。</text>
       <text class="subtitle">人情归人情，酒账和分数都记得清。</text>
     </view>
-    <UiEmpty v-if="loading" title="正在准备你的聚会工具…" />
+    <UiEmpty v-if="loading" title="正在加载玩法…" />
     <UiEmpty v-else-if="loadError" title="暂时没连上" :description="loadError">
-      <UiButton @click="loadModules">重新加载</UiButton>
+      <UiButton @click="loadModules">再试一次</UiButton>
     </UiEmpty>
     <template v-else>
       <view v-if="featureModules.length" class="feature-picker">
@@ -138,7 +138,7 @@ const FEATURE_COPY: Record<string, FeatureCopy> = {
     eyebrow: '好友相聚，轻松开局',
     description: '每个人的酒账，一眼就明白。',
     actionText: '开一场酒局',
-    note: '手动添加成员，或分享给好友加入',
+    note: '可以邀请朋友，也可以帮朋友代记',
     tone: 'forest',
   },
   mahjong: {
@@ -146,7 +146,7 @@ const FEATURE_COPY: Record<string, FeatureCopy> = {
     eyebrow: '好友围坐，好牌开场',
     description: '输赢记得清，打牌更尽兴。',
     actionText: '开一桌麻将',
-    note: '邀请好友入桌，每一笔输赢都有记录',
+    note: '请朋友进房，一起记输赢',
     tone: 'sage',
   },
   dice: {
@@ -154,7 +154,7 @@ const FEATURE_COPY: Record<string, FeatureCopy> = {
     eyebrow: '酒桌标配，摇盅叫点',
     description: '每人摇自己的，盖好再开。',
     actionText: '摇一把骰子',
-    note: '可选 1–6 颗，酒局内也能一键进入',
+    note: '一盅可放 1–6 颗，酒局里也能摇',
     tone: 'forest',
   },
 }
@@ -182,8 +182,8 @@ const otherModules = computed(() =>
   modules.value.filter((m) => !['drink', 'mahjong'].includes(m.id)),
 )
 const TOOL_COPY: Record<string, { description: string; action: string }> = {
-  wheel: { description: '转一下，选今天吃什么', action: '去转转盘' },
-  dice: { description: '摇一把，酒桌叫点神器', action: '去摇骰子' },
+  wheel: { description: '不知道吃啥？转一下', action: '去转转盘' },
+  dice: { description: '各摇各的，盖好再叫点', action: '去摇骰子' },
 }
 function toolDescription(id: string): string {
   return TOOL_COPY[id]?.description ?? '和好友一起玩'

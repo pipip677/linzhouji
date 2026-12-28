@@ -1,7 +1,7 @@
 <template>
   <UiSheet
     :title="`给 ${member.nickname} 划掉一瓶`"
-    :description="`本局 ${bottleSize} ${unitName}算一瓶，划掉后从当前结余中扣除。`"
+    :description="`一瓶算 ${bottleSize} ${unitName}，划掉一瓶就减这么多。`"
     :busy="saving"
     @close="emit('close')"
   >
@@ -16,13 +16,13 @@
         {{ nextBalance }}
         <text>{{ unitName }}</text>
       </text>
-      <text class="preview-note">划瓶后的结余</text>
+      <text class="preview-note">划掉一瓶后</text>
     </view>
     <text v-if="!canApply" class="error">
-      当前结余不足一瓶，本局不允许欠酒。
+      还不够一瓶，这桌不能欠酒。
     </text>
     <text v-else-if="nextBalance < 0" class="debt-note">
-      划掉后将欠 {{ -nextBalance }} {{ unitName }}
+      划掉后还欠 {{ -nextBalance }} {{ unitName }}。
     </text>
     <text v-if="error" class="error">{{ error }}</text>
     <view class="action">

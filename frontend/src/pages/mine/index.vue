@@ -13,12 +13,12 @@
         </text>
         <text class="profile-sub">房间和酒账，随时回来查看。</text>
       </view>
-      <UiButton v-if="isLoggedIn" variant="ghost" size="small" :block="false" @click="editingProfile = true">编辑资料</UiButton>
+      <UiButton v-if="isLoggedIn" variant="ghost" size="small" :block="false" @click="editingProfile = true">改头像昵称</UiButton>
     </view>
     <UiCard v-if="!isLoggedIn">
       <UiEmpty
-        title="把相聚的记录留在这里"
-        description="登录后，查看你参与过的酒局和牌局。"
+        title="登录后就能看以前的局"
+        description="你参加过的酒局和牌局都在这里。"
       >
         <UiButton @click="editingProfile = true">登录麟州集</UiButton>
       </UiEmpty>
@@ -31,7 +31,7 @@
           @click="selectSummary('all')"
         >
           <text>{{ rooms.length }}</text>
-          <text>参与房间</text>
+          <text>参加过的局</text>
         </view>
         <view
           class="summary-item"
@@ -101,10 +101,10 @@
           </picker>
         </view>
       </UiCard>
-      <UiEmpty v-if="loading" title="正在查找你的房间…" />
+      <UiEmpty v-if="loading" title="正在加载你的房间…" />
       <UiEmpty
         v-else-if="!visibleRooms.length"
-        :title="rooms.length ? '没有找到符合条件的房间' : '还没有房间记录'"
+        :title="rooms.length ? '没找到匹配的房间' : '你还没参加过酒局或牌局'"
         :description="
           rooms.length
             ? '换个分类、日期或关键词试试。'
@@ -138,7 +138,7 @@
               {{
                 item.kind === 'drink'
                   ? item.archived
-                    ? '查看账单'
+                    ? '看酒账'
                     : '继续这一局'
                   : item.archived
                     ? '查看记录'
@@ -161,7 +161,7 @@
               size="small"
               @click="endingRoom = item"
             >
-              结束本次酒局
+              结束这桌
             </UiButton>
             <UiButton
               v-else
@@ -397,7 +397,7 @@ async function load() {
     mahjongResult.status === 'rejected'
   ) {
     const error = drinkResult.reason as Error
-    uni.showToast({ icon: 'none', title: error.message || '房间历史加载失败' })
+    uni.showToast({ icon: 'none', title: error.message || '没加载出来，点刷新再试' })
   }
   loading.value = false
 }

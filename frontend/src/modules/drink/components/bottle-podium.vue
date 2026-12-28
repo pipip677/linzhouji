@@ -3,7 +3,7 @@
     <view class="podium-head">
       <view class="podium-title-wrap">
         <text class="podium-title">酒王领奖台</text>
-        <text class="podium-caption">手动划掉一瓶，才计 1 瓶</text>
+        <text class="podium-caption">按划掉的瓶数排</text>
       </view>
       <text class="podium-total">已划 {{ totalBottles }} 瓶</text>
     </view>

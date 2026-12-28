@@ -1,11 +1,10 @@
 <template>
   <UiSheet
-    title="操作日志"
-    description="按时间查看记账、冲减与划瓶记录。"
+    title="记账记录"
     scrollable
     @close="emit('close')"
   >
-    <UiEmpty v-if="!records.length" title="还没有操作记录" />
+    <UiEmpty v-if="!records.length" title="这桌还没记过酒账" />
     <view
       v-for="record in visibleRecords"
       :key="record.id"
@@ -24,13 +23,13 @@
           record.kind === 'bottle'
             ? '划掉一瓶'
             : record.delta > 0
-              ? '记账'
-              : '冲减'
+              ? '加一笔'
+              : '减一笔'
         }}
         · {{ formatTime(record.createdAt) }}
       </text>
       <text v-if="record.remark" class="log-remark">{{ record.remark }}</text>
-      <text v-if="record.revoked" class="log-remark">已撤销，不计入账单</text>
+      <text v-if="record.revoked" class="log-remark">这笔已撤销，不算在酒账里</text>
     </view>
     <view v-if="visibleCount < records.length" class="more">
       <UiButton variant="secondary" size="small" @click="visibleCount += 30">

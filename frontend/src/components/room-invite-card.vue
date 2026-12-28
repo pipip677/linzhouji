@@ -22,7 +22,7 @@
       <text class="room-code">{{ roomCode }}</text>
       <button class="copy-code" @click="copyCode">复制房号</button>
     </view>
-    <text class="invite-hint">扫码入席，或把下方邀请链接发给好友</text>
+    <text class="invite-hint">扫这个码就能进房</text>
   </view>
 </template>
 <script setup lang="ts">
